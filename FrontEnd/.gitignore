@@ -1,0 +1,7 @@
+/.venv/
+/.venv-parler/
+/__pycache__/
+/models/
+/runtime/
+.env
+.env.*

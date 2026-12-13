@@ -1,0 +1,26 @@
+case_id,answerable,filename,question,source_language,answer_language,expected_answer,verified_passage,expected_page,actual_answer,actual_citations,correctness,language_quality,citation_accuracy,correct_abstention,generation_seconds,verified_passage_retry,status
+1,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+2,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+3,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+4,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+5,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+6,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+7,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+8,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+9,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+10,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+11,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+12,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+13,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+14,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+15,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+16,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+17,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+18,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+19,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+20,yes,,,,,,,,,,,,,,,,Awaiting shared cases
+21,no,,,,,,,,,,,,,,,,Awaiting shared cases
+22,no,,,,,,,,,,,,,,,,Awaiting shared cases
+23,no,,,,,,,,,,,,,,,,Awaiting shared cases
+24,no,,,,,,,,,,,,,,,,Awaiting shared cases
+25,no,,,,,,,,,,,,,,,,Awaiting shared cases

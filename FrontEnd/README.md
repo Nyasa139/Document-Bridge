@@ -54,6 +54,14 @@ The first request loads the model. Later answers reuse the loaded model, and rep
 
 When an answer contains a possible duplicate English gloss in parentheses or square brackets, Read aloud checks it with local Sarvam before the first playback. Confirmed duplicates are skipped in the audio and remain visible in the written answer. The app keeps uncertain glosses. This applies to Hindi, Kannada, Tamil, Telugu, and Malayalam.
 
+### Reading numbers
+
+Read aloud uses the locally installed `indic-numtowords` dependency to spell out ordinary whole numbers and decimals in Hindi, Kannada, Tamil, Telugu, and Malayalam. The written answer keeps its digits. Within decimals, it reads the local word for the decimal point, preserves leading zeros, and reads the rest of the fractional digits as a number. For example, Telugu `3.05` is spoken as “మూడు చుక్క సున్నా ఐదు”. Date and time formats and common identifier formats are kept intact.
+
+If updating an existing installation, rerun `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` while connected, then restart Streamlit. Number conversion runs offline after installation.
+
+See the [15 Read aloud test results](READ_ALOUD_TEST_RESULTS.md) and use the [test PDF](number-playback-fixture.pdf) to reproduce the cases.
+
 ## Virtual keyboard
 
 Type or paste a question directly, or click the keyboard icon beside the question and choose a keyboard language in the bottom panel. Use **Marks & numbers** for vowel signs and digits. Tap **Done** to return to the question. Use the native script for Hindi, Kannada, Tamil, Telugu, or Malayalam. The app detects the dominant supported script in the question and uses that language for the answer and **Read aloud**. The keyboard dropdown changes the available keys.

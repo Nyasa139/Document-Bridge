@@ -10,7 +10,10 @@ from queue import Empty, Queue
 import re
 import subprocess
 from threading import Lock, Thread
+from unicodedata import category, decimal, normalize
 import wave
+
+from indic_numtowords import num2words
 
 VOICE_CODES = {"Hindi": "hi", "Kannada": "kn", "Tamil": "ta",
                "Telugu": "te", "Malayalam": "ml"}
@@ -138,8 +141,71 @@ def answer_for_speech(answer, language):
     return answer
 
 
+DECIMAL_POINT = {
+    "hi": "दशमलव",
+    "kn": "ಬಿಂದು",
+    "ta": "புள்ளி",
+    "te": "చుక్క",
+    "ml": "ദശാംശം",
+}
+
+
+def speak_numbers(answer: str, code: str) -> str:
+    def words(digits):
+        return normalize("NFC", num2words(int(digits), lang=code))
+
+    def replace_number(match):
+        value = match.group()
+        left, right = answer[:match.start()], answer[match.end():]
+        if any(char.isalnum() or category(char).startswith("M") or char == "_"
+               for char in left[-1:] + right[:1]):
+            return value
+
+        # Leave dates, ranges, times, signed numbers and common identifiers intact.
+        if left.endswith(("-", "–", "—", "−", "/", "+", "±", "#")) or right.startswith(
+            ("-", "–", "—", "−", "/")
+        ):
+            return value
+        if re.search(r"\d\s*[-–—−/:]\s*$", left) or re.match(r"\s*[-–—−/:]\s*\d", right):
+            return value
+        if re.search(r"\b(?:model|version|serial(?:\s+number)?|code|id|part\s+no\.?)[ \t]*[:#]?[ \t]*$", left, re.IGNORECASE):
+            return value
+        if not left.rsplit("\n", maxsplit=1)[-1].strip() and re.match(r"[.)][ \t]+\S", right):
+            return value
+
+        whole, point, fraction = value.partition(".")
+        if point and not fraction.isdecimal():
+            return value
+
+        # Commas may be Indian or international thousands separators.
+        if "," in whole and not re.fullmatch(
+            r"(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})", whole
+        ):
+            return value
+        digits = whole.replace(",", "") or "0"
+        if len(digits) > 9 or (len(digits) > 1 and int(digits[0]) == 0):
+            return value
+        if not point:
+            return words(digits)
+        if len(fraction) > 9:
+            return value
+
+        ascii_fraction = "".join(str(decimal(digit)) for digit in fraction)
+        remainder = ascii_fraction.lstrip("0")
+        leading_zeros = len(ascii_fraction) - len(remainder)
+        parts = [words(digits), DECIMAL_POINT[code]]
+        if leading_zeros:
+            parts.extend([words("0")] * leading_zeros)
+        if remainder:
+            parts.append(words(remainder))
+        return " ".join(parts)
+
+    return re.sub(r"(?:\d+|\.\d+)(?:[.,]\d+)*", replace_number, answer)
+
+
 def read_aloud(answer: str, language: str) -> bytes:
-    return _worker.synthesize(answer_for_speech(answer, language), language)
+    spoken = speak_numbers(answer_for_speech(answer, language), VOICE_CODES[language])
+    return _worker.synthesize(spoken, language)
 
 
 def playback_at_speed(wav_bytes: bytes, speed: float) -> bytes:

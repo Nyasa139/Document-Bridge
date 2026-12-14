@@ -27,7 +27,7 @@ Alternatively, place all six GGUF shards together on the model drive and use `-m
 ## Learn the flow in three tests
 1. Choose Tamil library. Ask “நூலகம் எப்போது திறக்கிறது?” Check for 9 a.m. and open View source to verify the original sentence and page 1. Ask “நூலகம் எப்போது மூடுகிறது?” Check for an abstention and no citations.
 2. Repeat with the same Tamil passage, asking “గ్రంథాలయం ఎప్పుడు తెరుచుకుంటుంది?” Verify that the Telugu answer cites the original Tamil.
-3. Choose Hindi library. Ask “पुस्तकालय कब खुलता है?” Then ask in Kannada “ಗ್ರಂಥಾಲಯ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ?” Both answers should give 9 a.m. and display the Hindi passage. The question's script sets the answer language. Python sends the original question and passages directly.
+3. Choose Hindi library. Ask “पुस्तकालय कब खुलता है?” Then ask in Kannada “ಗ್ರಂಥಾಲಯ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ?” Both answers should give 9 a.m. and display the Hindi passage. The answer language defaults to the question's script. To reply in another language, choose it under **Answer language** in **Ask Documents**. Python sends the original question and passages directly.
 
 ## Connect Person 1’s retrieval service
 Base URL http://127.0.0.1:8000, overridable with PDF_API_URL before launching Streamlit. The backend in Document-Bridge uses these routes.
@@ -37,6 +37,10 @@ Base URL http://127.0.0.1:8000, overridable with PDF_API_URL before launching St
 - Choose Indexed PDF, upload, select the indexed document, and send the question. The document list is scoped to the current browser session. The app resolves citation text and page numbers from search results.
 
 ## Evaluation and offline demo
+
+The website has three tabs. **Home** introduces the workflow. **Ask Documents** keeps the selected PDF and conversation when you switch tabs. **Performance** shows the results behind the dashboard and links retrieval metrics to question-level results.
+
+See the [Performance results](PERFORMANCE_RESULTS.md) for the local 15-question run. The app looks for the backend evaluator’s `data/evaluation/results.json`. Set `RETRIEVAL_RESULTS_PATH` before starting Streamlit to display another run. When the shared report is unavailable, the app loads [the labeled fixture run](retrieval-smoke.json). Answer accuracy uses graded answerable cases from `evaluation.csv`. The fixture has no graded answers or complete passage-level relevance labels.
 Fill evaluation.csv with the shared questions and verified answers, passages and page numbers before running. Use one row per case. Score correctness, language quality (including naturalness), citation support and page match, and abstention as pass/fail or N/A. Copy the displayed generation time, which excludes retrieval. For wrong answers, rerun client.generate(question, language, verified_passages) with manually verified source rows. A successful retry with missing evidence in the original search suggests a retrieval issue. Preserve both results.
 
 Cache the model and Person 1's embedding dependencies. Restart both local services and the page, with Sarvam in offline mode. Disconnect the network, upload a fresh PDF, and repeat the same-language and cross-language checks. Record the actual answer and source page before marking a case passed.
@@ -64,7 +68,7 @@ See the [15 Read aloud test results](READ_ALOUD_TEST_RESULTS.md) and use the [te
 
 ## Virtual keyboard
 
-Type or paste a question directly, or click the keyboard icon beside the question and choose a keyboard language in the bottom panel. Use **Marks & numbers** for vowel signs and digits. Tap **Done** to return to the question. Use the native script for Hindi, Kannada, Tamil, Telugu, or Malayalam. The app detects the dominant supported script in the question and uses that language for the answer and **Read aloud**. The keyboard dropdown changes the available keys.
+Type or paste a question directly, or click the keyboard icon beside the question and choose a keyboard language in the bottom panel. Use **Marks & numbers** for vowel signs and digits. Tap **Done** to return to the question. Use the native script for Hindi, Kannada, Tamil, Telugu, or Malayalam. The app detects the dominant supported script when **Answer language** is set to **Match question**. **Read aloud** follows the language of each answer. The keyboard dropdown changes the available keys.
 
 ## Offline voice questions
 

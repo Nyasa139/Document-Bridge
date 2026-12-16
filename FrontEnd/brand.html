@@ -1,0 +1,59 @@
+<button type="button" class="bridge-theme-button" aria-label="{{Switch to dark mode}}"
+            data-dark-label="{{Switch to dark mode}}" data-light-label="{{Switch to light mode}}">
+        <span aria-hidden="true">☾</span>
+    </button>
+<script>
+(() => {
+    const app = document.querySelector('[data-testid="stApp"]');
+    const button = app?.querySelector('.bridge-theme-button');
+    if (!button || button.dataset.ready) return;
+    button.dataset.ready = 'true';
+
+    const isDark = () => getComputedStyle(app).colorScheme === 'dark';
+    const syncIcon = () => {
+        if (!button.isConnected) {
+            themeObserver.disconnect();
+            return;
+        }
+        const dark = isDark();
+        document.documentElement.dataset.bridgeTheme = dark ? 'dark' : 'light';
+        button.firstElementChild.textContent = dark ? '☀' : '☾';
+        const label = dark ? button.dataset.lightLabel : button.dataset.darkLabel;
+        button.setAttribute('aria-label', label);
+        button.title = label;
+    };
+
+    // Streamlit applies its theme to the widgets, dialogs, and table canvas together.
+    const themeObserver = new MutationObserver(syncIcon);
+    themeObserver.observe(app, {attributes: true, attributeFilter: ['class']});
+    syncIcon();
+
+    button.addEventListener('click', () => {
+        const menu = app.querySelector('button[aria-label="Main menu"]');
+        if (!menu) return;
+        const target = isDark() ? 'Light' : 'Dark';
+        const choice = () => document.querySelector(
+            '[data-testid="stMainMenuItem-theme-' + target + '"]'
+        );
+        const selectTheme = () => {
+            const item = choice();
+            if (!item) return false;
+            item.click();
+            requestAnimationFrame(() => {
+                syncIcon();
+                if (menu.getAttribute('aria-expanded') === 'true') menu.click();
+                requestAnimationFrame(() => button.focus());
+            });
+            return true;
+        };
+
+        if (selectTheme()) return;
+        const menuObserver = new MutationObserver(() => {
+            if (selectTheme()) menuObserver.disconnect();
+        });
+        menuObserver.observe(document.body, {childList: true, subtree: true});
+        menu.click();
+        setTimeout(() => menuObserver.disconnect(), 1000);
+    });
+})();
+</script>

@@ -1,0 +1,482 @@
+[
+  {
+    "id": "hi-1",
+    "language": "hi",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "चार्ज होने में कितने मिनट लगते हैं? एक छोटे वाक्य में जवाब दें और संख्या अंकों में लिखें।",
+    "expected": {
+      "text": "चार्ज होने में 12 मिनट लगते हैं।",
+      "page_number": 1
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 156.159,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p1:c1"
+    ]
+  },
+  {
+    "id": "hi-2",
+    "language": "hi",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "मेमोरी में कितनी रीडिंग रखी जा सकती हैं? एक छोटे वाक्य में जवाब दें और संख्या अंकों में लिखें।",
+    "expected": {
+      "text": "मेमोरी में 48 रीडिंग रखी जा सकती हैं।",
+      "page_number": 1
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 162.793,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p1:c1"
+    ]
+  },
+  {
+    "id": "hi-3",
+    "language": "hi",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "सेंसर का वोल्टेज कितना है? एक छोटे वाक्य में जवाब दें और संख्या अंकों में लिखें।",
+    "expected": {
+      "text": "सेंसर का वोल्टेज 2.75 वोल्ट है।",
+      "page_number": 1
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 150.395,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p1:c1"
+    ]
+  },
+  {
+    "id": "kn-1",
+    "language": "kn",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು ಎಷ್ಟು ನಿಮಿಷ ಬೇಕು? ಒಂದು ಚಿಕ್ಕ ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸಿ ಮತ್ತು ಸಂಖ್ಯೆಯನ್ನು ಅಂಕೆಗಳಲ್ಲಿ ಬರೆಯಿರಿ.",
+    "expected": {
+      "text": "ಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.",
+      "page_number": 2
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 162.524,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p2:c1"
+    ]
+  },
+  {
+    "id": "kn-2",
+    "language": "kn",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ಟ್ರೇನಲ್ಲಿ ಎಷ್ಟು ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು? ಒಂದು ಚಿಕ್ಕ ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸಿ ಮತ್ತು ಸಂಖ್ಯೆಯನ್ನು ಅಂಕೆಗಳಲ್ಲಿ ಬರೆಯಿರಿ.",
+    "expected": {
+      "text": "ಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.",
+      "page_number": 2
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 169.771,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p2:c1"
+    ]
+  },
+  {
+    "id": "kn-3",
+    "language": "kn",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ಸ್ಕ್ಯಾನ್ ಅಂತರ ಎಷ್ಟು ಸೆಂಟಿಮೀಟರ್? ಒಂದು ಚಿಕ್ಕ ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸಿ ಮತ್ತು ಸಂಖ್ಯೆಯನ್ನು ಅಂಕೆಗಳಲ್ಲಿ ಬರೆಯಿರಿ.",
+    "expected": {
+      "text": "ಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.",
+      "page_number": 2
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 144.679,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p2:c1"
+    ]
+  },
+  {
+    "id": "ta-1",
+    "language": "ta",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ஊட்டியில் எத்தனை தாள்களை வைக்கலாம்? ஒரு சிறிய வாக்கியத்தில் பதிலளித்து எண்ணை இலக்கங்களில் எழுதவும்.",
+    "expected": {
+      "text": "ஊட்டியில் 25 தாள்களை வைக்கலாம்.",
+      "page_number": 3
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 149.675,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p3:c1"
+    ]
+  },
+  {
+    "id": "ta-2",
+    "language": "ta",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ஒரு கோப்பில் எத்தனை பக்கங்களைச் சேமிக்கலாம்? ஒரு சிறிய வாக்கியத்தில் பதிலளித்து எண்ணை இலக்கங்களில் எழுதவும்.",
+    "expected": {
+      "text": "ஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.",
+      "page_number": 3
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 141.436,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p3:c1"
+    ]
+  },
+  {
+    "id": "ta-3",
+    "language": "ta",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "காகிதத்தின் அதிகபட்ச தடிமன் எத்தனை மில்லிமீட்டர்? ஒரு சிறிய வாக்கியத்தில் பதிலளித்து எண்ணை இலக்கங்களில் எழுதவும்.",
+    "expected": {
+      "text": "காகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.",
+      "page_number": 3
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 158.95,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p3:c1"
+    ]
+  },
+  {
+    "id": "te-1",
+    "language": "te",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "లేబుల్ గరిష్ఠ వెడల్పు ఎంత? ఒక చిన్న వాక్యంలో సమాధానం ఇచ్చి సంఖ్యను అంకెల్లో రాయండి.",
+    "expected": {
+      "text": "లేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.",
+      "page_number": 4
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 146.638,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p4:c1"
+    ]
+  },
+  {
+    "id": "te-2",
+    "language": "te",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ట్రేలో ఎన్ని కాగితాలు పెట్టవచ్చు? ఒక చిన్న వాక్యంలో సమాధానం ఇచ్చి సంఖ్యను అంకెల్లో రాయండి.",
+    "expected": {
+      "text": "ట్రేలో పెట్టగల కాగితాల సంఖ్య 200.",
+      "page_number": 4
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 156.583,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p3:c1",
+        "text": "Tamil equipment data\nFictional specifications for testing number playback\nஊட்டியில் 25 தாள்களை வைக்கலாம்.\nஒரு கோப்பில் 125 பக்கங்களைச் சேமிக்கலாம்.\nகாகிதத்தின் அதிகபட்ச தடிமன் 1.25 மில்லிமீட்டர்.\nNumber playback test  /  3",
+        "page_number": 3
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p4:c1"
+    ]
+  },
+  {
+    "id": "te-3",
+    "language": "te",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "పరికరం బరువు ఎంత? ఒక చిన్న వాక్యంలో సమాధానం ఇచ్చి సంఖ్యను అంకెల్లో రాయండి.",
+    "expected": {
+      "text": "పరికరం బరువు 3.05 కిలోగ్రాములు.",
+      "page_number": 4
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 138.736,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p4:c1"
+    ]
+  },
+  {
+    "id": "ml-1",
+    "language": "ml",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "പൂർത്തിയാകാൻ എത്ര സെക്കൻഡ് വേണം? ഒരു ചെറിയ വാക്യത്തിൽ ഉത്തരം നൽകി സംഖ്യ അക്കങ്ങളിൽ എഴുതുക.",
+    "expected": {
+      "text": "പൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.",
+      "page_number": 5
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 155.491,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p1:c1",
+        "text": "Hindi equipment data\nFictional specifications for testing number playback\nचार्ज होने में 12 मिनट लगते हैं।\nमेमोरी में 48 रीडिंग रखी जा सकती हैं।\nसेंसर का वोल्टेज 2.75 वोल्ट है।\nNumber playback test  /  1",
+        "page_number": 1
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p5:c1"
+    ]
+  },
+  {
+    "id": "ml-2",
+    "language": "ml",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം എത്രയാണ്? ഒരു ചെറിയ വാക്യത്തിൽ ഉത്തരം നൽകി സംഖ്യ അക്കങ്ങളിൽ എഴുതുക.",
+    "expected": {
+      "text": "ഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.",
+      "page_number": 5
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 156.753,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p5:c1"
+    ]
+  },
+  {
+    "id": "ml-3",
+    "language": "ml",
+    "pdf": "number-playback-fixture.pdf",
+    "question": "ടാങ്കിന്റെ ശേഷി എത്ര ലിറ്ററാണ്? ഒരു ചെറിയ വാക്യത്തിൽ ഉത്തരം നൽകി സംഖ്യ അക്കങ്ങളിൽ എഴുതുക.",
+    "expected": {
+      "text": "ടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.",
+      "page_number": 5
+    },
+    "hit_at_3": true,
+    "retrieval_ms": 144.967,
+    "passages": [
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p5:c1",
+        "text": "Malayalam equipment data\nFictional specifications for testing number playback\nപൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.\nഒഴിഞ്ഞ പാത്രത്തിന്റെ ഭാരം 180 ഗ്രാം.\nടാങ്കിന്റെ ശേഷി 7.5 ലിറ്ററാണ്.\nNumber playback test  /  5",
+        "page_number": 5
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p2:c1",
+        "text": "Kannada equipment data\nFictional specifications for testing number playback\nಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.\nಟ್ರೇನಲ್ಲಿ 300 ಲೇಬಲ್‌ಗಳನ್ನು ಇಡಬಹುದು.\nಸ್ಕ್ಯಾನ್ ಅಂತರ 6.05 ಸೆಂಟಿಮೀಟರ್.\nNumber playback test  /  2",
+        "page_number": 2
+      },
+      {
+        "source_id": "4a979a0cb6714b76807d6e5010531fc3:p4:c1",
+        "text": "Telugu equipment data\nFictional specifications for testing number playback\nలేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.\nట్రేలో పెట్టగల కాగితాల సంఖ్య 200.\nపరికరం బరువు 3.05 కిలోగ్రాములు.\nNumber playback test  /  4",
+        "page_number": 4
+      }
+    ],
+    "relevant_source_ids": [
+      "4a979a0cb6714b76807d6e5010531fc3:p5:c1"
+    ]
+  }
+]

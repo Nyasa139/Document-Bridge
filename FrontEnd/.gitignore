@@ -1,0 +1,12 @@
+.venv/
+.venv-parler/
+__pycache__/
+models/
+data/
+runtime/
+indic-parler-tts/
+*.sqlite
+*.sqlite3
+*.wav
+*.py[cod]
+.pytest_cache/

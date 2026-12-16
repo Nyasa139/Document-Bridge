@@ -1,0 +1,6 @@
+case_id,answerable,language,question,expected_answer,actual_answer,cited_pages,generation_seconds,correctness,grading_note
+hi-1,yes,Hindi,चार्ज होने में कितने मिनट लगते हैं? एक छोटे वाक्य में जवाब दें और संख्या अंकों में लिखें।,चार्ज होने में 12 मिनट लगते हैं।,चार्ज होने में 12 मिनट लगते हैं।,1,25.444,pass,Correct duration and unit.
+kn-1,yes,Kannada,ಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು ಎಷ್ಟು ನಿಮಿಷ ಬೇಕು? ಒಂದು ಚಿಕ್ಕ ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸಿ ಮತ್ತು ಸಂಖ್ಯೆಯನ್ನು ಅಂಕೆಗಳಲ್ಲಿ ಬರೆಯಿರಿ.,ಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು.,ಪೂರ್ಣ ಚಾರ್ಜ್ ಆಗಲು 90 ನಿಮಿಷ ಬೇಕು. ಚಾರ್ಜ್ ಆಗಲು 12 ನಿಮಿಷ ಬೇಕು.,"2, 1",38.131,fail,Includes the correct 90 minutes but adds a conflicting 12-minute duration from page 1.
+ta-1,yes,Tamil,ஊட்டியில் எத்தனை தாள்களை வைக்கலாம்? ஒரு சிறிய வாக்கியத்தில் பதிலளித்து எண்ணை இலக்கங்களில் எழுதவும்.,ஊட்டியில் 25 தாள்களை வைக்கலாம்.,ஊட்டியில் 25 தாள்களை வைக்கலாம்.,3,18.815,pass,Correct sheet count and feeder reference.
+te-1,yes,Telugu,లేబుల్ గరిష్ఠ వెడల్పు ఎంత? ఒక చిన్న వాక్యంలో సమాధానం ఇచ్చి సంఖ్యను అంకెల్లో రాయండి.,లేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.,లేబుల్ గరిష్ఠ వెడల్పు 60 మిల్లీమీటర్లు.,4,10.351,pass,Correct maximum width and unit.
+ml-1,yes,Malayalam,പൂർത്തിയാകാൻ എത്ര സെക്കൻഡ് വേണം? ഒരു ചെറിയ വാക്യത്തിൽ ഉത്തരം നൽകി സംഖ്യ അക്കങ്ങളിൽ എഴുതുക.,പൂർത്തിയാകാൻ 45 സെക്കൻഡ് വേണം.,പൂർത്തിയാക്കാൻ 45 സെക്കൻഡ് വേണം.,5,5.118,pass,Correct duration and unit with equivalent wording.

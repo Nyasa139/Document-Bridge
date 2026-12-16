@@ -1,0 +1,24 @@
+[theme]
+font = "sans-serif"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#9C5A34"
+backgroundColor = "#F6F2EA"
+secondaryBackgroundColor = "#F1E8DB"
+textColor = "#1E1C1A"
+borderColor = "#C8A46E"
+dataframeHeaderBackgroundColor = "#EDE2D0"
+linkColor = "#854525"
+
+[theme.dark]
+primaryColor = "#D4A359"
+backgroundColor = "#121417"
+secondaryBackgroundColor = "#36291F"
+textColor = "#F2EDE4"
+borderColor = "#634B35"
+dataframeHeaderBackgroundColor = "#3A2C22"
+linkColor = "#E6BC80"
+
+[browser]
+gatherUsageStats = false

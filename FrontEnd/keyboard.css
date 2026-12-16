@@ -1,0 +1,121 @@
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-keyboard_panel) {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 56dvh;
+    max-height: 73dvh !important;
+    border-radius: 1.15rem 1.15rem 0 0;
+    border-top: 1px solid var(--bridge-border);
+    box-shadow: 0 -12px 36px #0005;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-keyboard_panel) > h2 {
+    padding: .65rem 3rem .5rem max(1rem, calc((100% - 1140px) / 2));
+}
+
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-keyboard_panel) > h2 p {
+    font-size: 1.05rem;
+    line-height: 1.25;
+}
+
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-keyboard_panel) > div {
+    margin-block: 0;
+    padding: .35rem clamp(.6rem, 2.5vw, 1.5rem) .6rem;
+}
+
+.st-key-keyboard_panel {
+    max-width: 1140px;
+    margin-inline: auto;
+    padding-bottom: max(.4rem, env(safe-area-inset-bottom));
+    --keyboard-key-height: clamp(2.75rem, 6.8dvh, 3.65rem);
+}
+
+.st-key-keyboard_panel [data-testid="stVerticalBlock"] {
+    gap: .55rem;
+}
+
+.st-key-keyboard_toolbar [data-testid="stHorizontalBlock"] {
+    gap: .65rem;
+}
+
+.st-key-keyboard_panel [data-testid="stTextArea"] textarea {
+    min-height: 2.65rem !important;
+    padding-block: .45rem;
+    resize: none;
+}
+
+.st-key-keyboard_panel .st-key-keyboard_deck {
+    padding: .55rem;
+    border-radius: .82rem;
+    background: var(--bridge-inset);
+}
+
+.st-key-keyboard_deck .st-key-keyboard_keys {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: .42rem;
+}
+
+.st-key-keyboard_deck button {
+    min-height: var(--keyboard-key-height);
+    padding: .15rem .22rem;
+}
+
+.st-key-keyboard_deck button:not([kind="primary"]) {
+    background: var(--bridge-highlight);
+    color: var(--bridge-ink);
+    border: 1px solid var(--bridge-border);
+    border-radius: .48rem;
+    box-shadow: 0 2px 0 var(--bridge-border);
+}
+
+.st-key-keyboard_keys button p {
+    font-size: clamp(1.05rem, 2.1vw, 1.5rem);
+    line-height: 1.15;
+}
+
+.st-key-keyboard_deck button:active {
+    transform: translateY(1px);
+    box-shadow: none;
+}
+
+.st-key-keyboard_actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-top: .35rem;
+    background: var(--bridge-inset);
+}
+
+.st-key-keyboard_actions [data-testid="stHorizontalBlock"] {
+    flex-wrap: nowrap !important;
+    gap: .4rem !important;
+}
+
+.st-key-keyboard_actions [data-testid="stColumn"] { min-width: 0 !important; }
+
+@media (max-width: 760px) {
+    [data-testid="stDialog"] [role="dialog"]:has(.st-key-keyboard_panel) {
+        min-height: 65dvh;
+        max-height: 85dvh !important;
+    }
+    .st-key-keyboard_deck .st-key-keyboard_keys {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 440px) {
+    .st-key-keyboard_deck .st-key-keyboard_keys {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: .28rem;
+    }
+    .st-key-keyboard_actions [data-testid="stColumn"] { flex: 1 1 0 !important; }
+    .st-key-keyboard_actions [data-testid="stColumn"]:nth-child(2) { flex-grow: 2 !important; }
+    .st-key-keyboard_actions button p { overflow-wrap: anywhere; }
+}

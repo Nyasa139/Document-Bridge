@@ -20,7 +20,7 @@ After setup, disconnect from the internet and start the backend. On macOS or Lin
 .\.venv\Scripts\python.exe -m uvicorn backend:app --host 127.0.0.1 --port 8000
 ```
 
-The backend loads the encoder from `models/bge-m3` and stores its index in `data/chroma`. Set `BGE_MODEL_DIR` or `CHROMA_DATA_DIR` to use other local paths. Run one Uvicorn worker with the embedded Chroma database. Restarting with the same database preserves the document and source IDs. The API schema is available at `http://127.0.0.1:8000/openapi.json`.
+The backend loads the encoder from `models/bge-m3` and stores its index in `data/chroma`. Set `BGE_MODEL_DIR` or `CHROMA_DATA_DIR` to use other local paths. Run one Uvicorn worker with the embedded Chroma database. Restarting with the same data directory preserves the document and source IDs. Its catalog lists previously indexed PDFs, and its `pdfs` subdirectory holds original files from new uploads. Byte-identical new uploads reuse the existing document ID. The API schema is available at `http://127.0.0.1:8000/openapi.json`.
 
 Each chunk stays within a single PDF page and targets at most 900 characters with a short overlap. BGE-M3 embeds the original passage and the original question directly. The selected PDF's passages are all eligible for cosine search.
 
@@ -29,6 +29,7 @@ Each chunk stays within a single PDF page and targets at most 900 characters wit
 | Request | Body | Success |
 | --- | --- | --- |
 | `POST /documents` | Multipart upload with the PDF in field `file` | `201` with `document_id` and `filename` after indexing |
+| `GET /documents` | None | `200` with the saved list of document IDs and filenames |
 | `POST /search` | JSON with `document_id` and `question` | `200` with `passages` in cosine similarity order |
 
 Upload a PDF.

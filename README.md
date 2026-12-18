@@ -20,11 +20,31 @@ After setup, disconnect from the internet and start the backend. On macOS or Lin
 .\.venv\Scripts\python.exe -m uvicorn backend:app --host 127.0.0.1 --port 8000
 ```
 
-The backend loads the encoder from `models/bge-m3` and stores its index in `data/chroma`. Set `BGE_MODEL_DIR` or `CHROMA_DATA_DIR` to use other local paths. Run one Uvicorn worker with the embedded Chroma database. Restarting with the same data directory preserves the document and source IDs. Its catalog lists previously indexed PDFs, and its `pdfs` subdirectory holds original files from new uploads. Byte-identical new uploads reuse the existing document ID. The API schema is available at `http://127.0.0.1:8000/openapi.json`.
+The backend loads the encoder from `models/bge-m3` and stores its index in `data/chroma`. Set `BGE_MODEL_DIR` or `CHROMA_DATA_DIR` to use other local paths. Run one Uvicorn worker with the embedded Chroma database. Restarting with the same data directory preserves document and source IDs. Its `pdfs` subdirectory holds original files from new uploads. Byte-identical uploads can reuse an index while keeping each browser's library, filenames, and upload jobs independent. The API schema is available at `http://127.0.0.1:8000/openapi.json`.
+
+## Hosting an internal demo
+
+Run Streamlit, this FastAPI service, and the local Sarvam `llama.cpp` server on the same host. Keep FastAPI and Sarvam bound to loopback. Serve only the Streamlit site to users, behind an HTTPS proxy that forwards WebSockets, and restrict access to the demo audience. Use persistent storage for `CHROMA_DATA_DIR` and `DOCUMENT_BRIDGE_HISTORY_PATH`. Provision the BGE-M3, Sarvam, OCR, and optional speech model files on the host before disconnecting from the internet. See the [frontend setup](FrontEnd/README.md) for the remaining model paths and offline checks.
+
+Check the HTTPS site from a phone and a desktop, including uploads, a sourced answer, microphone permissions, and Read aloud. Restart the services and verify that each browser still sees its own library and history. Before a public rollout, validate concurrent indexing and generation on the target hardware and define upload quotas, rate limits, retention, and account recovery or deletion if the service will support those features.
+
+For Kannada PDFs that use a legacy Nudi font without a Unicode mapping, install the [ascii2unicode converter](https://github.com/aravindavk/ascii2unicode) locally. Place its `knconverter` file at `runtime/ascii2unicode/knconverter` or set `NUDI_CONVERTER_PATH` to the file. The backend converts the extracted text before indexing. The conversion runs offline and preserves the PDF page numbers.
+
+### Scanned PDFs
+
+Install the Python packages from `requirements.txt` on the backend. Download the
+`hin`, `kan`, `tam`, `tel`, `mal`, and `eng` traineddata files from
+[Tesseract tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)
+once, and put them in `models/tessdata`. Use `OCR_TESSDATA_DIR` if the files are
+stored elsewhere. At upload time, pages without readable selectable text are
+rendered and recognized locally. OCR passages keep their original PDF page number
+and carry an OCR label in source citations.
 
 Each chunk stays within a single PDF page and targets at most 900 characters with a short overlap. BGE-M3 embeds the original passage and the original question directly. The selected PDF's passages are all eligible for cosine search.
 
 ## API handoff for Person 2
+
+Every document, search, vocabulary, and indexing-job request needs the `X-Document-Bridge-Workspace` header. Streamlit sends it automatically. An API client should generate a private token once, such as `python -c "from secrets import token_hex; print(token_hex(32))"`, and reuse it across that client's requests. Treat it like a credential. Unknown and foreign document or job IDs both return `404`. Existing files indexed before workspace support have no assignment until uploaded into a workspace.
 
 | Request | Body | Success |
 | --- | --- | --- |
@@ -35,7 +55,7 @@ Each chunk stays within a single PDF page and targets at most 900 characters wit
 Upload a PDF.
 
 ```powershell
-curl.exe --fail-with-body -F "file=@rainwater-guide.pdf;type=application/pdf" http://127.0.0.1:8000/documents
+curl.exe --fail-with-body -H "X-Document-Bridge-Workspace: $env:DOCUMENT_BRIDGE_WORKSPACE_TOKEN" -F "file=@rainwater-guide.pdf;type=application/pdf" http://127.0.0.1:8000/documents
 ```
 
 Mock upload response.
@@ -60,8 +80,10 @@ Streamlit can call both endpoints with `httpx`.
 
 ```python
 import httpx
+from os import environ
 
-with httpx.Client(base_url="http://127.0.0.1:8000", timeout=120, trust_env=False) as client:
+headers = {"X-Document-Bridge-Workspace": environ["DOCUMENT_BRIDGE_WORKSPACE_TOKEN"]}
+with httpx.Client(base_url="http://127.0.0.1:8000", timeout=120, trust_env=False, headers=headers) as client:
     with open("rainwater-guide.pdf", "rb") as pdf:
         upload = client.post("/documents", files={"file": ("rainwater-guide.pdf", pdf, "application/pdf")})
     upload.raise_for_status()

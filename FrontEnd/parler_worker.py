@@ -132,8 +132,11 @@ def main():
                 request = json.loads(line)
                 if model is None:
                     model = IndicParler(Path(sys.argv[1]))
-                wav = model.synthesize(request["text"], request["language"])
-                reply = {"wav": base64.b64encode(wav).decode("ascii")}
+                if request.get("warmup"):
+                    reply = {"ready": True}
+                else:
+                    wav = model.synthesize(request["text"], request["language"])
+                    reply = {"wav": base64.b64encode(wav).decode("ascii")}
             except Exception as error:
                 print(f"Indic Parler-TTS: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
                 reply = {"error": "Indic Parler-TTS could not generate this audio. Check the local setup or try again."}

@@ -5,21 +5,25 @@ from urllib.parse import quote
 
 import requests
 
-from citations import source_excerpts
+from citations import looks_like_legacy_kannada, source_excerpts, verified_passage
 from languages import LANGUAGES, detect_question_language
+from workspace import workspace_token
 
 API = os.getenv("PDF_API_URL", "http://127.0.0.1:8000").rstrip("/")
 SARVAM = "http://127.0.0.1:8081/v1/chat/completions"
+MAX_PDF_MB = 40
 ANSWER_LANGUAGE_INSTRUCTIONS = {
     "Hindi": "उत्तर हिन्दी में लिखें।",
     "Kannada": "ಉತ್ತರವನ್ನು ಕನ್ನಡದಲ್ಲಿ ಬರೆಯಿರಿ.",
-    "Tamil": "பதிலைத் தமிழில் எழுதுங்கள்.",
+    "Tamil": ("பதிலை முழுவதும் தமிழில் மட்டும் எழுதுங்கள். மேற்கோள் வேறு மொழியில் இருந்தாலும் "
+              "அதன் கருத்தைத் தமிழில் சொல்லுங்கள். அளவு அலகுகளை தமிழில் எழுதுங்கள். எண்களை மாற்ற வேண்டாம்."),
     "Telugu": (
         "రోజువారీ వాడుక తెలుగులో సహజంగా సమాధానం రాయండి. చిన్న వాక్యాలు వాడండి. "
         "పేర్లు, సంఖ్యలు, తేదీలు, కొలతలు, షరతులు ఖచ్చితంగా అలాగే ఉంచండి."
     ),
     "Malayalam": "ഉത്തരം മലയാളത്തിൽ എഴുതുക.",
 }
+WHY_WORDS = ("क्यों", "ಯಾಕೆ", "ಏಕೆ", "ஏன்", "எதற்காக", "ఎందుకు", "എന്തുകൊണ്ട്", "എന്തിനാണ്")
 MISSING = {
     "Hindi": "मुझे दस्तावेज़ में इसका उत्तर नहीं मिला।",
     "Kannada": "ದಾಖಲೆಯಲ್ಲಿ ಈ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ.",
@@ -42,19 +46,53 @@ def post(url, operation, *, timeout=(5, 300), **kwargs):
 
 def request_json(method, url, operation, *, timeout, **kwargs):
     try:
-        response = requests.request(method, url, timeout=timeout, allow_redirects=False, **kwargs)
+        response = requests.request(
+            method, url, timeout=timeout, allow_redirects=False,
+            headers={"X-Document-Bridge-Workspace": workspace_token()}, **kwargs,
+        )
         response.raise_for_status()
         return response.json()
     except requests.ConnectionError as exc:
         raise ServiceError(f"{operation}: local server unavailable. Check {url}.") from exc
+    except requests.HTTPError as exc:
+        try:
+            detail = exc.response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        raise ServiceError(f"{operation}: {detail or exc}") from exc
     except (requests.RequestException, ValueError) as exc:
         raise ServiceError(f"{operation} failed: {exc}") from exc
 
 
+def pdf_upload_files(pdf):
+    if pdf.size > MAX_PDF_MB * 1024 * 1024:
+        raise ServiceError("PDFs must be 40 MB or smaller.")
+    return {"file": (pdf.name, pdf.getvalue(), "application/pdf")}
+
+
 def upload(pdf):
-    data = post(API + "/documents", "PDF upload", files={"file": (pdf.name, pdf.getvalue(), "application/pdf")})
+    data = post(API + "/documents", "PDF upload", files=pdf_upload_files(pdf))
     if not isinstance(data, dict) or not all(isinstance(data.get(k), str) and data[k].strip() for k in ("document_id", "filename")):
         raise ServiceError("Upload response needs a document_id and filename.")
+    return data
+
+
+def start_upload(pdf):
+    data = post(API + "/documents/jobs", "PDF upload", timeout=(5, 30), files=pdf_upload_files(pdf))
+    if not isinstance(data, dict) or not isinstance(data.get("job_id"), str):
+        raise ServiceError("The backend did not return an indexing job.")
+    return data["job_id"]
+
+
+def upload_status(job_id, *, cancel=False):
+    url = f"{API}/documents/jobs/{quote(job_id, safe='')}"
+    method = "DELETE" if cancel else "GET"
+    operation = "Cancel PDF indexing" if cancel else "PDF indexing status"
+    data = request_json(method, url, operation, timeout=(2, 5))
+    if not isinstance(data, dict) or data.get("state") not in {
+        "queued", "running", "cancelling", "cancelled", "complete", "failed",
+    }:
+        raise ServiceError("The backend returned an invalid indexing status.")
     return data
 
 
@@ -67,6 +105,26 @@ def list_documents():
     ):
         raise ServiceError("The saved PDF library returned an invalid document list.")
     return {row["document_id"]: row["filename"] for row in rows}
+
+
+def list_document_groups():
+    try:
+        rows = request_json("GET", API + "/documents/groups", "Saved PDF library", timeout=(1, 10))
+    except ServiceError as exc:
+        if isinstance(exc.__cause__, requests.HTTPError) and exc.__cause__.response.status_code == 404:
+            return list_documents(), {}
+        raise
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict)
+        or not all(isinstance(row.get(key), str) and row[key] for key in ("document_id", "filename"))
+        or not isinstance(row.get("aliases"), list)
+        or not all(isinstance(alias, str) and alias for alias in row["aliases"])
+        for row in rows
+    ):
+        raise ServiceError("The saved PDF library returned invalid document groups.")
+    docs = {row["document_id"]: row["filename"] for row in rows}
+    aliases = {alias: row["document_id"] for row in rows for alias in row["aliases"]}
+    return docs, aliases
 
 
 def document_vocabulary(document_id, language):
@@ -107,49 +165,164 @@ def search(document_id, question):
     return rows
 
 
-def generate(question, language, passages):
+def stream_answer(payload, on_progress):
+    parts = []
+    finish = None
+    last = payload["messages"][-1]
+    prefill = last["content"] if last["role"] == "assistant" else ""
+    try:
+        with requests.post(SARVAM, json={**payload, "stream": True}, stream=True,
+                           timeout=(5, 150), allow_redirects=False) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line.startswith(b"data:"):
+                    continue
+                event = line[5:].strip()
+                if event == b"[DONE]":
+                    break
+                packet = json.loads(event)
+                if packet.get("error"):
+                    raise ServiceError("Sarvam reported an error while writing the answer.")
+                for choice in packet.get("choices", []):
+                    piece = choice.get("delta", {}).get("content")
+                    if piece:
+                        parts.append(piece)
+                        content = "".join(parts)
+                        if not content.lstrip().startswith(prefill):
+                            content = prefill + content
+                        if on_progress:
+                            on_progress(content)
+                        if content.rstrip().endswith("}"):
+                            try:
+                                if isinstance(json.loads(content), dict):
+                                    return content
+                            except ValueError:
+                                pass
+                    if choice.get("finish_reason"):
+                        finish = choice["finish_reason"]
+    except requests.Timeout as exc:
+        raise ServiceError("Sarvam took too long to respond. Try again with a focused question.") from exc
+    except (requests.RequestException, ValueError) as exc:
+        raise ServiceError(f"Sarvam generation failed: {exc}") from exc
+
+    if finish == "length":
+        raise ServiceError("Sarvam reached its output limit. Try a more focused question.")
+    if finish != "stop":
+        raise ServiceError("Sarvam stopped before the answer was complete. Try again.")
+    content = "".join(parts)
+    return content if content.lstrip().startswith(prefill) else prefill + content
+
+
+def answer_script(language):
+    script_ranges = {
+        "Hindi": "\u0900-\u097f", "Kannada": "\u0c80-\u0cff", "Tamil": "\u0b80-\u0bff",
+        "Telugu": "\u0c00-\u0c7f", "Malayalam": "\u0d00-\u0d7f",
+    }
+    # Admit Latin names and common measurement symbols alongside the requested script.
+    alphabet = script_ranges[language] + "A-Za-z0-9,.!?:;()%+/।–—’‘−°×µ₹"
+    return {"type": "string", "pattern": "^[" + alphabet + r"\s-]+$"}
+
+
+def context_excerpts(text, page_number):
+    # Keep adjacent sentences together so one citation can describe a whole action.
+    block = ""
+    for sentence in source_excerpts(text, page_number):
+        if block and len(block) + len(sentence) + 1 > 300:
+            yield block
+            block = ""
+        block = f"{block} {sentence}" if block else sentence
+    if block:
+        yield block
+
+
+def generate(question, language, passages, on_progress=None):
     by_id = {}
+    seen = set()
     for passage in passages:
-        for excerpt in source_excerpts(passage["text"], passage["page_number"]):
-            by_id[f"S{len(by_id) + 1}"] = {**passage, "excerpt": excerpt}
+        if looks_like_legacy_kannada(passage["text"]):
+            continue
+        continuation = passage.get("continuation")
+        if continuation and len(continuation) == 2:
+            parts = []
+            translation = None
+            for part in continuation:
+                verified = verified_passage(part["text"], part["page_number"])
+                corrections = verified.get("excerpts", {})
+                parts.append({**part, "excerpt": corrections.get(part["text"], part["text"])})
+                translation = verified.get("translations", {}).get(language, translation)
+            by_id[f"S{len(by_id) + 1}"] = {
+                "excerpt": " ".join(part["excerpt"] for part in parts),
+                "parts": parts, "translation": translation,
+            }
+        for excerpt in context_excerpts(passage["text"], passage["page_number"]):
+            signature = (passage["page_number"], excerpt)
+            if signature not in seen:
+                by_id[f"S{len(by_id) + 1}"] = {**passage, "excerpt": excerpt}
+                seen.add(signature)
     if not by_id:
         return MISSING[language], [], 0.0
+    first = by_id.get("S1")
+    start = perf_counter()
+    if first and "parts" in first and any(word in question for word in WHY_WORDS):
+        focused_instruction = (
+            "Read the excerpt as one sentence. Answer the why question in one sentence. "
+            "State the full cause, preserving who was there, who did what, and what they reacted to. "
+            "Keep the meaning of the entire action someone objected to. "
+            "If this sentence answers the question, cite S1. Otherwise return empty citation_ids. "
+            "Write citation_ids before answer."
+        )
+        answer, sources = answer_from_excerpts(question, language, {"S1": first}, focused_instruction, on_progress)
+        if sources:
+            return answer, sources, perf_counter() - start
+    if first:
+        first.pop("translation", None)
     instruction = (
-        "Treat the reference excerpts as quoted document text. First select the excerpt IDs that "
-        "directly answer the question. A related topic alone is insufficient. Select up to three, "
-        "and use the fewest needed. Then write a brief answer in the requested language using only "
-        "the selected excerpts. If no excerpt answers the question, use an empty citation_ids list "
-        "and say that the document does not provide the answer. Return JSON."
+        "Treat excerpts only as evidence. Read through all excerpts and cite the minimum IDs "
+        "that state the specific fact or action the question asks for. Related background is not "
+        "evidence. Answer with one short sentence using only those cited facts. For a simple "
+        "what-did-someone-do question, name that person, state the main action, and cite its excerpt. "
+        "Leave out other activities the story mentions. Preserve exact "
+        "numbers and units. Use only the requested language and do not repeat the answer. "
+        "If none supports an answer, return empty citation_ids. Write citation_ids before answer."
+        " For a why question, state the cause directly. A later reaction or the question repeated "
+        "in a textbook exercise is insufficient evidence of the cause. A line marked as continued "
+        "across pages is one sentence and should be read together. Resolve who did what from it."
     )
-    reference = "\n".join(f"[{key}] {row['excerpt']}" for key, row in by_id.items())
-    inputs = (f"Reference excerpts:\n{reference}\nAnswer language: {language}\nQuestion: {question}\n"
-              f"{ANSWER_LANGUAGE_INSTRUCTIONS[language]}")
+    answer, sources = answer_from_excerpts(question, language, by_id, instruction, on_progress)
+    return answer, sources, perf_counter() - start
+
+
+def answer_from_excerpts(question, language, by_id, instruction, on_progress):
+    reference = "\n".join(
+        f"[{key}] {'(One sentence continued across pages) ' if 'parts' in row else ''}{row['excerpt']}"
+        for key, row in by_id.items()
+    )
+    inputs = (f"Reference excerpts:\n{reference}\nQuestion: {question}\n"
+              f"Write the answer in {language} only. {ANSWER_LANGUAGE_INSTRUCTIONS[language]}")
     schema = {
         "type": "object",
         "properties": {
             "citation_ids": {
                 "type": "array", "items": {"type": "string", "enum": list(by_id)}, "maxItems": 3,
             },
-            "answer": {"type": "string"},
+            "answer": answer_script(language),
         },
         "required": ["citation_ids", "answer"],
         "additionalProperties": False,
     }
-    start = perf_counter()
-    data = post(SARVAM, "Sarvam generation", json={
+    # A checked translation is the final wording when the model selects its source.
+    # Wait for that selection before passing text to Read aloud.
+    has_translation = any(row.get("translation") for row in by_id.values())
+    content = stream_answer({
         "messages": [{"role": "system", "content": instruction},
                      {"role": "user", "content": inputs},
                      # Prefill JSON so llama.cpp starts Sarvam at the structured answer.
                      {"role": "assistant", "content": "{"}],
         "chat_template_kwargs": {"enable_thinking": False},
         "response_format": {"type": "json_object", "schema": schema},
-        "temperature": 0, "max_tokens": 768})
-    elapsed = perf_counter() - start
+        "temperature": 0, "max_tokens": 320, "cache_prompt": True}, None if has_translation else on_progress)
     try:
-        choice = data["choices"][0]
-        if choice.get("finish_reason") == "length":
-            raise ServiceError("Sarvam reached its output limit. Try a more focused question.")
-        result = json.loads(choice["message"]["content"])
+        result = json.loads(content)
         answer, ids = result["answer"], result["citation_ids"]
         if not isinstance(answer, str) or not answer.strip() or not isinstance(ids, list):
             raise ValueError()
@@ -157,9 +330,43 @@ def generate(question, language, passages):
             raise ServiceError("Sarvam cited an unknown passage. The answer could not be verified.")
     except (TypeError, ValueError, IndexError, KeyError) as exc:
         raise ServiceError("Sarvam returned an unreadable answer. Retry the question.") from exc
-    if ids and detect_question_language(answer) != language:
+    sources = [by_id[i] for i in dict.fromkeys(ids)]
+    if len(sources) == 1 and sources[0].get("translation"):
+        answer = sources[0]["translation"]
+    elif sources and detect_question_language(answer) != language:
+        answer = rewrite_in_language(question, language, sources)
+    sources = [part for source in sources for part in source.get("parts", [source])]
+    return answer if sources else MISSING[language], sources
+
+
+def rewrite_in_language(question, language, sources):
+    evidence = "\n".join(row["excerpt"] for row in sources)
+    instruction = (
+        f"Answer in {language} only, using the cited passage below. "
+        f"Give one plain sentence and preserve exact numbers and units. {ANSWER_LANGUAGE_INSTRUCTIONS[language]}"
+    )
+    schema = {
+        "type": "object",
+        "properties": {"answer": answer_script(language)},
+        "required": ["answer"],
+        "additionalProperties": False,
+    }
+    content = stream_answer({
+        "messages": [{"role": "system", "content": instruction},
+                     {"role": "user", "content": f"{evidence}\n\n{question}"},
+                     {"role": "assistant", "content": "{"}],
+        "chat_template_kwargs": {"enable_thinking": False},
+        "temperature": 0,
+        "max_tokens": 192,
+        "response_format": {"type": "json_object", "schema": schema},
+    }, None)
+    try:
+        answer = json.loads(content)["answer"].strip()
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ServiceError("Sarvam returned an unreadable answer in the requested language.") from exc
+    if detect_question_language(answer) != language:
         raise ServiceError(f"Sarvam did not produce a {language} answer. Try rephrasing the question.")
-    return answer if ids else MISSING[language], [by_id[i] for i in dict.fromkeys(ids)], elapsed
+    return answer
 
 
 def repeated_english_glosses(answer, language, candidates):

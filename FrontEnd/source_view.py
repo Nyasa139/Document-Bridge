@@ -5,7 +5,7 @@ import streamlit as st
 
 from ui_language import tr
 
-from citations import has_broken_characters, source_excerpts, verified_excerpts
+from citations import has_broken_characters, looks_like_legacy_kannada, source_excerpts, verified_excerpts
 
 
 def show_sources(sources):
@@ -22,8 +22,16 @@ def show_sources(sources):
                 verified_excerpts(row["text"], page).get(row["excerpt"], row["excerpt"])
                 for row in entries if row.get("excerpt")
             ))
-            heading = f'<div class="citation-page">{escape(tr("PDF page {page}", page=page))}</div>'
-            if quotes:
+            label = tr("PDF page {page}", page=page)
+            if any(row.get("text_origin") == "ocr" for row in entries):
+                label += f" · {tr('OCR text')}"
+            heading = f'<div class="citation-page">{escape(label)}</div>'
+            if any(looks_like_legacy_kannada(row["text"]) for row in entries):
+                quotes = [quote for quote in quotes if not looks_like_legacy_kannada(quote)]
+                note = ('<div class="citation-note">This older citation has unreadable extracted text. '
+                        'Ask again to retrieve a fresh passage from the repaired index.</div>')
+                quote_html = "".join(f'<p dir="auto"><mark>{escape(quote)}</mark></p>' for quote in quotes)
+            elif quotes:
                 quote_html = "".join(f'<p dir="auto"><mark>{escape(quote)}</mark></p>' for quote in quotes)
                 note = (
                     '<div class="citation-note">Some PDF characters were extracted incorrectly. '

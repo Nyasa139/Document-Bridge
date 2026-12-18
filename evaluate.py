@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from unicodedata import normalize
 
 import httpx
+from secrets import token_hex
 from pydantic import BaseModel, Field, StringConstraints
 
 LANGUAGES = {"hi": "Hindi", "kn": "Kannada", "ta": "Tamil", "te": "Telugu", "ml": "Malayalam"}
@@ -99,7 +100,8 @@ def main() -> None:
     if len({question.id for question in dataset.questions}) != len(dataset.questions):
         parser.error("Each question ID must be unique.")
 
-    with httpx.Client(base_url=args.api, timeout=600, trust_env=False) as client:
+    headers = {"X-Document-Bridge-Workspace": token_hex(32)}
+    with httpx.Client(base_url=args.api, timeout=600, trust_env=False, headers=headers) as client:
         results = run_questions(dataset, args.manifest, client)
     args.output.mkdir(parents=True, exist_ok=True)
     summary = report(results)

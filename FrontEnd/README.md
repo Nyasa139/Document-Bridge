@@ -1,32 +1,21 @@
 # Run the PDF question page on Windows
 
-From a clone of this repository, open PowerShell in `FrontEnd`. Use Python 3.11 and install the app dependencies:
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Install llama.cpp with `winget install llama.cpp`. The first model start downloads Sarvam-30B weights; keep the cache folder for offline restarts.
+Open PowerShell in C:\Users\abhin\BEL-Project\FrontEnd. The project has a Python 3.11 environment and a portable CPU build of llama.cpp in runtime. To recreate the Python environment, run `py -3.11 -m venv .venv` followed by `.\.venv\Scripts\python -m pip install -r requirements.txt`.
 
 ## Start the page
-
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+.\.venv\Scripts\python -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
 ```
+Open http://127.0.0.1:8501. Sample passage mode uses a fixed library passage and still requires a running model to generate answers.
 
-Open http://127.0.0.1:8501. Sample passage mode uses a fixed library passage and still requires the local Sarvam server to generate answers.
-
-## Start Sarvam in a second terminal
-
-Run from `FrontEnd` and keep the same cache location when restarting offline:
-
+## Start the model in a second terminal
+Run from FrontEnd. Keep the same cache location for the offline restart.
 ```powershell
 $env:LLAMA_CACHE = "$PWD\models"
-llama serve -hf sarvamai/sarvam-30b-gguf:Q4_K_M --host 127.0.0.1 --port 8081 --ctx-size 4096
+.\runtime\llama-server.exe -hf sarvamai/sarvam-30b-gguf:Q4_K_M --host 127.0.0.1 --port 8081 --ctx-size 4096
 ```
+Alternatively, place all six GGUF shards together on the model drive and use `-m "FULL_PATH_TO_FIRST_SHARD"` in place of the -hf argument. After initial setup, restart with the same arguments plus `--offline`. The server loads the model into memory and serves local HTTP requests.
 
-After the first download, restart with `--offline`. Alternatively, place the six GGUF shards together locally and point llama.cpp at the first shard. The local model files are not included in Git.
 ## Learn the flow in three tests
 1. Choose Tamil library. Ask “நூலகம் எப்போது திறக்கிறது?” Check for 9 a.m. and open View source to verify the original sentence and page 1. Ask “நூலகம் எப்போது மூடுகிறது?” Check for an abstention and no citations.
 2. Repeat with the same Tamil passage, asking “గ్రంథాలయం ఎప్పుడు తెరుచుకుంటుంది?” Verify that the Telugu answer cites the original Tamil.
@@ -43,11 +32,17 @@ Base URL http://127.0.0.1:8000, overridable with PDF_API_URL before launching St
 
 ## Saved PDFs and question history
 
-The PDF backend stores newly uploaded originals in the `pdfs` folder under its Chroma data directory. The library also lists PDFs from the existing index. Upload an older PDF again if you want the backend to archive its original file. The backend skips reindexing when the same file bytes have already been archived.
+Each browser profile opens its own workspace automatically. Saved PDFs, questions, answers, and ratings persist when that browser returns to the same site address. A different device or browser profile starts with an empty workspace. Clearing site storage, closing a private browsing session, or using a different site address gives you a new workspace. Two people using the same browser profile share that profile's workspace.
 
-Keep using the same `CHROMA_DATA_DIR` value when restarting the backend so its saved PDF catalog and Chroma index remain available.
+The PDF backend stores newly uploaded originals in the `pdfs` folder under its Chroma data directory. It can reuse an index for identical file bytes. Data saved before this change remains on disk without a browser assignment. Upload older PDFs once from your browser to add them to your workspace. The previous shared history stays archived in the original SQLite table.
 
-**History** records each submitted question, PDF, answer language, outcome, retrieved pages, and retrieval, generation, and total time. Open an entry to review the answer and its original sources. Filter by PDF and click **Ask this PDF** to return to it. History is local to this app installation and starts with new submissions. It lives in `data/history.sqlite3` under FrontEnd. Set `DOCUMENT_BRIDGE_HISTORY_PATH` before startup to use another local file. The **Performance** tab continues to show labeled evaluation results.
+Keep using the same `CHROMA_DATA_DIR` when restarting the backend. On this machine the running service uses this folder:
+
+```powershell
+$env:CHROMA_DATA_DIR = "C:\Users\abhin\Documents\Codex\2026-12-11\project-summary-to-share-with-person\work\chroma"
+```
+
+**History** records each submitted question, PDF, answer language, outcome, retrieved pages, and retrieval, generation, and total time. Open an entry to review the answer and its original sources. Filter by PDF and click **Ask this PDF** to return to it. The server stores history in `data/history.sqlite3` under FrontEnd and looks up rows for the current browser workspace. Set `DOCUMENT_BRIDGE_HISTORY_PATH` before startup to use another file. The **Performance** tab shows the shared labeled evaluation results.
 
 ## Evaluation and offline demo
 Fill evaluation.csv with the shared questions and verified answers, passages and page numbers before running. Use one row per case. Score correctness, language quality (including naturalness), citation support and page match, and abstention as pass/fail or N/A. Copy the displayed generation time, which excludes retrieval. For wrong answers, rerun client.generate(question, language, verified_passages) with manually verified source rows. A successful retry with missing evidence in the original search suggests a retrieval issue. Preserve both results.

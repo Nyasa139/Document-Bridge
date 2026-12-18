@@ -1,5 +1,5 @@
 {
-  "description": "Hindi page transcriptions checked against the rendered pages of hindi_sample.pdf. Keys identify exact extracted passages after whitespace normalization.",
+  "description": "Page transcriptions verified against the original PDFs. Keys identify exact extracted passages after whitespace normalization.",
   "passages": {
     "23470f72069bf4820c20d19f7ac6a30e0ca3e398ee3d59d5edebbcf3500d27dc": {
       "page": 56,
@@ -44,6 +44,21 @@
       "excerpts": {
         "पर तो दूसरे ग्रामीण ने उसे पत्थर मारना शुर कर हदया और उन्िोंने उसे भगा हदया जब इस हकसान ने यि सब िोते देखा पडोसी ने उससे बतधन चुरा हलए िोंगे और उसमें िाथ डाला िोगा.": "पर तो दूसरे ग्रामीण ने उसे पत्थर मारना शुरू कर दिया और उन्होंने उसे भगा दिया जब इस किसान ने यह सब होते देखा पड़ोसी ने उससे बर्तन चुरा लिए होंगे और उसमें हाथ डाला होगा.",
         "ििानी िा नैहति िै हिसी से ईर्षयाय न िरें और िभी हिसी से चीजें निीं चुराते": "कहानी का नैतिक है किसी से ईर्ष्या न करें और कभी किसी से चीजें नहीं चुराते"
+      }
+    },
+    "d5b63b5899f088977b3d69e8e7607e1e31274187e541022b8189c6564e2e6e62": {
+      "page": 8,
+      "excerpts": {
+        "ഒരു മനുഷ്യക്കുട്ടി താനിരിക്കുന്ന രത്തിന്മേലേക്ക്‌ കയറിവരുന്നത്‌": "ഒരു മനുഷ്യക്കുട്ടി താനിരിക്കുന്ന മരത്തിന്മേലേക്ക് കയറിവരുന്നത്"
+      },
+      "translations": {
+        "Telugu": "ఎలుగుబంటి పిల్లకు తాను ఉన్న చెట్టుపైకి ఆ అబ్బాయి ఎక్కి రావడం ఇష్టం లేదు."
+      }
+    },
+    "988c20c079428b7b345c82ef621fd37ef3d07e46ce238f605a9e2a87e6d1809b": {
+      "page": 9,
+      "excerpts": {
+        "ഇഷ്ടപ്പെട്ടില്ല.": "കരടിക്കുട്ടിക്ക് ഇഷ്ടപ്പെട്ടില്ല."
       }
     }
   }

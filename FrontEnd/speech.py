@@ -1,6 +1,7 @@
 import atexit
 import base64
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from io import BytesIO
 import json
@@ -13,6 +14,7 @@ from threading import Lock, Thread
 from unicodedata import category, decimal, normalize
 import wave
 
+import streamlit as st
 from indic_numtowords import num2words
 
 VOICE_CODES = {"Hindi": "hi", "Kannada": "kn", "Tamil": "ta",
@@ -74,14 +76,21 @@ class ParlerWorker:
             self.process.stdin.close()
             self.process = None
 
+    def warm_up(self):
+        self.request({"warmup": True})
+
     def synthesize(self, answer, language):
+        result = self.request({"text": answer, "language": language})
+        return base64.b64decode(result["wav"], validate=True)
+
+    def request(self, payload):
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self.close()
                 self.start()
 
             try:
-                self.process.stdin.write(json.dumps({"text": answer, "language": language}) + "\n")
+                self.process.stdin.write(json.dumps(payload) + "\n")
                 self.process.stdin.flush()
                 response = self.responses.get(timeout=300)
             except Empty as exc:
@@ -97,11 +106,19 @@ class ParlerWorker:
             result = json.loads(response)
             if result.get("error"):
                 raise SpeechError(result["error"])
-            return base64.b64decode(result["wav"], validate=True)
+            return result
 
 
-_worker = ParlerWorker()
-atexit.register(_worker.close)
+@st.cache_resource
+def audio_resources():
+    # Streamlit can reload this module while the server process stays alive.
+    worker = ParlerWorker()
+    atexit.register(worker.close)
+    tasks = ThreadPoolExecutor(max_workers=1, thread_name_prefix="read-aloud")
+    return worker, tasks
+
+
+_worker, _audio_tasks = audio_resources()
 
 
 def english_gloss_candidates(answer, language):
@@ -206,6 +223,88 @@ def speak_numbers(answer: str, code: str) -> str:
 def read_aloud(answer: str, language: str) -> bytes:
     spoken = speak_numbers(answer_for_speech(answer, language), VOICE_CODES[language])
     return _worker.synthesize(spoken, language)
+
+
+def _sentence_prefix(content, language):
+    # The response starts with the citations. Decode complete JSON escapes only.
+    match = re.match(r'^\s*\{\s*"citation_ids"\s*:\s*(\[[^\]]*\])\s*,\s*"answer"\s*:\s*"((?:[^"\\]|\\.)*)', content)
+    if not match:
+        return ""
+    try:
+        if not json.loads(match[1]):
+            return ""
+        partial = json.loads('"' + match[2] + '"').lstrip()
+    except ValueError:
+        return ""
+    boundary = re.search(r"(?<=[.!?।॥])\s+(?=\S)", partial)
+    if boundary:
+        sentence = partial[:boundary.start()]
+    elif content[match.end():].startswith('"'):
+        sentence = partial.rstrip()
+    else:
+        return ""
+    if any(mark in sentence for mark in "()[]") or detect_question_language(sentence) != language:
+        return ""
+    return sentence
+
+
+def _join_audio(first, second):
+    output = BytesIO()
+    with wave.open(BytesIO(first), "rb") as a, wave.open(BytesIO(second), "rb") as b:
+        shape = (a.getnchannels(), a.getsampwidth(), a.getframerate())
+        if shape != (b.getnchannels(), b.getsampwidth(), b.getframerate()):
+            raise SpeechError("Could not combine the audio segments.")
+        with wave.open(output, "wb") as joined:
+            joined.setnchannels(shape[0])
+            joined.setsampwidth(shape[1])
+            joined.setframerate(shape[2])
+            joined.writeframesraw(a.readframes(a.getnframes()))
+            joined.writeframesraw(bytes(int(shape[2] * .12) * shape[0] * shape[1]))
+            joined.writeframes(b.readframes(b.getnframes()))
+    return output.getvalue()
+
+
+def queue_read_aloud(answer, language):
+    return _audio_tasks.submit(read_aloud, answer, language)
+
+
+class AudioPreparation:
+    """Prepare speech speculatively. Playback uses only the validated final text."""
+
+    def __init__(self, language):
+        self.language = language
+        self.prefix = ""
+        self.first = None
+        self.warmup = _audio_tasks.submit(_worker.warm_up)
+
+    def observe(self, content):
+        if self.first is None:
+            self.prefix = _sentence_prefix(content, self.language)
+            if self.prefix:
+                self.first = queue_read_aloud(self.prefix, self.language)
+
+    def cancel(self):
+        self.warmup.cancel()
+        if self.first:
+            self.first.cancel()
+
+    def finish(self, answer):
+        text = answer.strip()
+        # Keep gloss and number processing in context for punctuation-sensitive text.
+        if self.first and text == self.prefix:
+            return self.first
+        if not self.first or not text.startswith(self.prefix + " ") or "[" in text or "(" in text:
+            self.cancel()
+            return queue_read_aloud(answer, self.language)
+        return _audio_tasks.submit(self._remaining, text)
+
+    def _remaining(self, text):
+        try:
+            first = self.first.result()
+        except SpeechError:
+            return read_aloud(text, self.language)
+        rest = text[len(self.prefix):].strip()
+        return _join_audio(first, read_aloud(rest, self.language))
 
 
 def playback_at_speed(wav_bytes: bytes, speed: float) -> bytes:

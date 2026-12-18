@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Document Bridge workspace</title></head>
+<body>
+<script>
+  const storageKey = "document-bridge.workspace.v1";
+
+  function send(type, payload) {
+    window.parent.postMessage({isStreamlitMessage: true, type, ...payload}, window.location.origin);
+  }
+
+  function openWorkspace() {
+    let token = localStorage.getItem(storageKey);
+    if (!/^[0-9a-f]{64}$/.test(token ?? "")) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      token = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(storageKey, token);
+    }
+    return token;
+  }
+
+  window.addEventListener("message", async event => {
+    if (event.source !== window.parent || event.origin !== window.location.origin ||
+        event.data?.type !== "streamlit:render") return;
+    let token;
+    try {
+      token = navigator.locks ? await navigator.locks.request(storageKey, openWorkspace) : openWorkspace();
+    } catch {
+      token = null;
+    }
+    send("streamlit:setComponentValue", {value: {token}, dataType: "json"});
+    send("streamlit:setFrameHeight", {height: 0});
+  }, {once: true});
+
+  send("streamlit:componentReady", {apiVersion: 1});
+</script>
+</body>
+</html>

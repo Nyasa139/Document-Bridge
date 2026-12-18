@@ -13,6 +13,7 @@ from indic_asr import IndicConformer
 from languages import LANGUAGES, detect_question_language
 from speech import SpeechError, VOICE_CODES
 from voice_vocabulary import suggest_number_phrase, suggest_spelling
+from workspace import workspace_owner
 
 MODEL_DIR = Path(__file__).resolve().parent / "models" / "indic-conformer"
 RECORD_AGAIN = "Speak slowly and clearly, then make a new recording or edit the transcript."
@@ -27,7 +28,7 @@ CHECK_PROMPTS = {
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def load_document_words(document, code):
+def load_document_words(document, code, owner):
     return document_vocabulary(document, code)
 
 
@@ -39,7 +40,7 @@ def review_suggestion(mode, document, language, raw):
     if not document:
         return suggested
     try:
-        words = load_document_words(document, code) if mode == "Indexed PDF" else SAMPLES[document].split()
+        words = load_document_words(document, code, workspace_owner()) if mode == "Indexed PDF" else SAMPLES[document].split()
         return suggest_spelling(suggested, words, code)
     except ServiceError:
         logger.info("PDF vocabulary unavailable for voice review")

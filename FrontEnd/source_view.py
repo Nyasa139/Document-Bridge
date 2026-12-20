@@ -5,7 +5,7 @@ import streamlit as st
 
 from ui_language import tr
 
-from citations import has_broken_characters, looks_like_legacy_kannada, source_excerpts, verified_excerpts
+from citations import has_broken_characters, looks_like_legacy_kannada, source_excerpts
 
 
 def show_sources(sources):
@@ -19,7 +19,7 @@ def show_sources(sources):
     with st.expander(tr("View sources")):
         for page, entries in pages.items():
             quotes = list(dict.fromkeys(
-                verified_excerpts(row["text"], page).get(row["excerpt"], row["excerpt"])
+                row["excerpt"]
                 for row in entries if row.get("excerpt")
             ))
             label = tr("PDF page {page}", page=page)

@@ -38,12 +38,14 @@ def page_sections(text: str, page_number: int, active: tuple[str, str]):
             following = lines[j + 1] if j + 1 < len(lines) else (blocks[i + 1][0] if i + 1 < len(blocks) else "")
             numbered = NUMBERED_HEADING.match(line)
             body_follows = len(following) >= (24 if numbered else max(44, len(line) + 12))
-            at_top = (i == 0 and j <= 3) or (i <= 1 and j == 0 and PAGE_LABEL.fullmatch(blocks[0][0]))
+            at_top = (i == 0 and j == 0) or (i <= 1 and j == 0 and PAGE_LABEL.fullmatch(blocks[0][0]))
             at_boundary = not previous or previous[-1] in ".!?।॥！？" or (j == 0 and len(lines) == 1)
-            if (at_top or at_boundary or page_marker and j == 0 or numbered) and body_follows and looks_like_heading(line):
+            if (at_top or (at_boundary and j == 0) or page_marker and j == 0 or numbered) and body_follows and looks_like_heading(line):
                 if body_lines:
                     records.append((*active, " ".join(body_lines)))
                     body_lines = []
+                # Keep the title on its physical page, including false positives.
+                body_lines.append(line)
                 active = (f"p{page_number}:s{i + 1}.{j + 1}", line)
             else:
                 body_lines.append(" ".join(line.split()))
@@ -87,3 +89,9 @@ def section_chunks(paragraphs):
                 block.append(part)
     if block:
         yield " ".join(block)
+
+
+def evidence_text(text):
+    """Exclude standalone exercise questions from relevance scoring."""
+    parts = regex.split(r"(?<=[।॥!?！？])\s*|(?<=\.)\s+", text.strip())
+    return " ".join(part for part in parts if part and not part.endswith(("?", "？"))).strip()

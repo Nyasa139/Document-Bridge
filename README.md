@@ -33,6 +33,8 @@ For Kannada PDFs that use a legacy Nudi font without a Unicode mapping, install 
 
 ### Scanned PDFs
 
+This package includes six OCR languages under models/tessdata. Skip the language downloads if those files are already present. Pages with readable text use pypdf. Scans and suspected broken text use OCR. Blank pages are skipped. Re-upload older PDFs after restarting the backend to refresh their indexes. A readable text layer can cause text inside embedded illustrations to be skipped.
+
 Install the Python packages from `requirements.txt` on the backend. Download the
 `hin`, `kan`, `tam`, `tel`, `mal`, and `eng` traineddata files from
 [Tesseract tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)

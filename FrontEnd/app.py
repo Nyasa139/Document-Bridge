@@ -22,7 +22,6 @@ from workspace import initialize_workspace
 
 
 ROOT = Path(__file__).resolve().parent
-AUTO_LANGUAGE = "Match question"
 LANGUAGE_LABELS = {name: script for script, name in LANGUAGES.items()}
 
 
@@ -231,18 +230,13 @@ def document_controls():
         st.text(SAMPLES[document])
         filename = document
 
-    st.selectbox(
-        tr("Answer language"), [AUTO_LANGUAGE, *LANGUAGE_LABELS], key="answer_language_setting",
-        format_func=choice_translation(LANGUAGE_LABELS),
-        help="Match the question’s script or choose a language for the reply. Search uses your original question.",
-    )
+    st.caption(tr("The answer language matches your question."))
     return mode, document, filename
 
 
 def queue_question(mode, document):
     question = st.session_state.question_text.strip()
-    choice = st.session_state.answer_language_setting
-    language = detect_question_language(question) or (None if choice == AUTO_LANGUAGE else choice)
+    language = detect_question_language(question)
     if document and question and language:
         st.session_state.pop("current_turn", None)
         st.session_state.pending_question = (mode, document, question, language)
@@ -258,16 +252,12 @@ def question_composer(mode, document):
             show_keyboard()
         if st.button(tr("Ask by voice"), icon=":material/mic:", on_click=clear_transcript):
             voice_panel(mode, document)
-    automatic = st.session_state.answer_language_setting == AUTO_LANGUAGE
     detected = detect_question_language(question)
     send.button(tr("Send"), type="primary", icon=":material/send:", width="stretch",
-                disabled=not document or not question or (automatic and not detected),
+                disabled=not document or not question or not detected,
                 on_click=queue_question, args=(mode, document))
-    if question and automatic:
-        if detected:
-            st.caption(f"Answer language · {LANGUAGE_LABELS[detected]}")
-        else:
-            st.info("Select an answer language or ask in one of the five supported scripts.")
+    if question and not detected:
+        st.info(tr("Ask in Hindi, Kannada, Tamil, Telugu or Malayalam."))
 
 
 def remember_audio_preference():

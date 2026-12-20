@@ -33,8 +33,9 @@ from pydantic import BaseModel, StringConstraints
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from extraction_policy import broken_font_run, needs_ocr
 from pdf_ocr import OcrPageError, OcrUnavailable, ScannedPdf
-from pdf_sections import page_sections, section_chunks
+from pdf_sections import evidence_text, page_sections, section_chunks
 from retrieval_rank import BM25Index, reciprocal_rank_fusion
 from offline_reranker import OfflineReranker
 from local_query import translate_question
@@ -45,10 +46,11 @@ INDEX_EMBED_BATCH_SIZE = 32
 SEARCH_POOL_LIMIT = 24
 SEARCH_CANDIDATE_LIMIT = 18
 SEARCH_RESULT_LIMIT = 3
+SENTENCE_RETRY_CHUNKS = 3
 UNTRANSLATED_MIN_COSINE = 0.50
 UNTRANSLATED_MIN_PAGE_LEAD = 0.02
 UNTRANSLATED_MIN_SENTENCE_LOGIT = -3.5
-EXTRACTOR_VERSION = 2
+EXTRACTOR_VERSION = 5
 RETRIEVAL_LOG = logging.getLogger("uvicorn.error")
 MAX_PDF_BYTES = 40 * 1024 * 1024
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] #handles api input
@@ -154,7 +156,7 @@ def passage_language(text: str) -> LibraryLanguage | None:
 
 
 def section_context(text: str, title: str) -> str:
-    return f"{title}\n{text}" if title else text
+    return f"{title}\n{text}" if title and not text.startswith(title) else text
 
 
 def page_chunks(text, page_number, active):
@@ -182,12 +184,15 @@ def nudi_converter():
     return run_path(str(converter))["process_line"]
 
 
-def extract_page_text(page):
+def extract_page_text(page, hints=None):
     resources = page.get("/Resources")
     fonts = resources.get_object().get("/Font") if resources else None
     font_objects = [font.get_object() for font in fonts.get_object().values()] if fonts else []
     if not any(is_legacy_nudi(font) for font in font_objects):
-        return page.extract_text()
+        def inspect(run, cm, tm, font, size):
+            if hints is not None and (lang := broken_font_run(run, font)):
+                hints.add(lang)
+        return page.extract_text(visitor_text=inspect)
 
     convert = nudi_converter()
     if convert is None:
@@ -241,12 +246,18 @@ def extract_passages(file: BinaryIO, document_id: str, progress: Progress | None
             for page_number, page in enumerate(reader.pages, start=1):
                 if progress:
                     progress("extracting", page_number, total_pages)
-                extracted = extract_page_text(page)
+                hints = set()
+                extracted = extract_page_text(page, hints)
                 text = normalize("NFC", extracted or "")
                 origin = "pdf"
-                letters = sum(char.isalpha() for char in text)
                 ocr_language = "kan" if extracted is None else broken_pdf_text_language(text)
-                if (ocr_language or letters < 3 or text.count("\ufffd") > max(1, letters // 12)) and page.get_contents() is not None:
+                if not ocr_language and len(hints) == 1:
+                    ocr_language = next(iter(hints))
+                # Check image references only when the native layer has no words.
+                image = False
+                if not regex.search(r"\p{L}", regex.sub(r"(?i)^\s*page\s*\d+\s*$", "", text)):
+                    image = bool(len(page.images))
+                if needs_ocr(text, image, ocr_language or hints) and page.get_contents() is not None:
                     if progress:
                         progress("ocr", page_number, total_pages)
                     try:
@@ -259,7 +270,7 @@ def extract_passages(file: BinaryIO, document_id: str, progress: Progress | None
                         raise HTTPException(422, f"PDF page {page_number}: {error}") from error
                     if any(char.isalnum() for char in recognized):
                         text, origin = recognized, "ocr"
-                    elif ocr_language or not any(char.isalnum() for char in text):
+                    else:
                         text = ""
                 chunks, active = page_chunks(text, page_number, active)
                 passages.extend(
@@ -656,7 +667,7 @@ class DocumentIndex:
                             for key, text, meta in zip(rows["ids"], rows["documents"], rows["metadatas"], strict=True))
         return lexicon, language
 
-    def search(self, owner: str, query: SearchRequest) -> list[Passage]:
+    def search(self, owner: str, query: SearchRequest, *, review_uncertain: bool = False) -> list[Passage]:
         where = {"document_id": query.document_id}
         self.require_document(owner, query.document_id)
         lexicon, source_language = self.lexical_index(query.document_id)
@@ -684,18 +695,23 @@ class DocumentIndex:
                                               n_results=limit, include=["distances"])
                 dense_ids.extend(extra["ids"])
                 dense_distances.extend(extra["distances"])
-        ranks = [*dense_ids, *(lexicon.search(text, SEARCH_POOL_LIMIT) for text in queries)]
-        ids, fused = reciprocal_rank_fusion(ranks, SEARCH_CANDIDATE_LIMIT)
+        lexical_ranks = [lexicon.search(text, SEARCH_POOL_LIMIT) for text in queries]
+        ranks = [*dense_ids, *lexical_ranks]
+        fused_ids, fused = reciprocal_rank_fusion(ranks, SEARCH_CANDIDATE_LIMIT)
+        # Preserve the best original-query matches even when a translation dominates fusion.
+        ids = list(dict.fromkeys([*dense_ids[0][:2], *lexical_ranks[0][:2], *fused_ids]))[:SEARCH_CANDIDATE_LIMIT]
         if not ids:
             return []
         rows = self.collection.get(ids=ids, include=["documents", "metadatas"])
         context = dict(zip(rows["ids"], zip(rows["documents"], rows["metadatas"], strict=True), strict=True))
-        ids = [key for key in ids if key in context]
+        # A worksheet containing only the question cannot establish the answer.
+        evidence = {key: evidence_text(row[0]) for key, row in context.items()}
+        ids = [key for key in ids if evidence.get(key)]
         if not ids:
             return []
         try:
-            scores = self.reranker.score(queries, [section_context(text, meta.get("section_title", ""))
-                                                    for text, meta in (context[key] for key in ids)])
+            scores = self.reranker.score(queries, [section_context(evidence[key], context[key][1].get("section_title", ""))
+                                                    for key in ids])
         except (RuntimeError, OSError) as error:
             RETRIEVAL_LOG.error("Local reranking failed: %s", error)
             raise HTTPException(503, "The local reranker is unavailable. Check its installed model files.") from error
@@ -712,7 +728,7 @@ class DocumentIndex:
                 minimum = self.reranker.cross_language_minimum
         selected = [key for key, score in scored
                     if score >= max(minimum, best_score - self.reranker.window)
-                    and (not anchor or context[key][1].get("section_id") == anchor)
+                    and context[key][1].get("section_id") == anchor
                     and (minimum == self.reranker.minimum or context[key][1]["page_number"] == best_metadata["page_number"])
                     ][:SEARCH_RESULT_LIMIT]
         if not selected and len(queries) == 1 and question_language and source_language and question_language != source_language:
@@ -720,8 +736,8 @@ class DocumentIndex:
             # Consider only the dense leader, and insist on a supporting sentence on that page.
             dense_leader = dense_ids[0][0]
             leader_distance = dense_distances[0][0]
-            if dense_leader in context and 1 - leader_distance >= UNTRANSLATED_MIN_COSINE:
-                leader_text, leader_metadata = context[dense_leader]
+            if dense_leader in ids and 1 - leader_distance >= UNTRANSLATED_MIN_COSINE:
+                leader_text, leader_metadata = evidence[dense_leader], context[dense_leader][1]
                 other_page_distance = next(
                     (distance for key, distance in zip(dense_ids[0], dense_distances[0], strict=True)
                      if key in context and context[key][1]["page_number"] != leader_metadata["page_number"]),
@@ -737,6 +753,22 @@ class DocumentIndex:
                             selected = [dense_leader]
                             anchor = leader_metadata.get("section_id")
                             context[dense_leader] = sentences[top], leader_metadata
+        sentence_match = None
+        if not selected:
+            # A relevant sentence can be diluted by unrelated text in the same chunk.
+            # Recheck a bounded shortlist at the normal score floor.
+            sentence_match = self.retry_sentence(queries, scored, evidence)
+            if sentence_match:
+                key, sentence = sentence_match
+                metadata = context[key][1]
+                context[key] = sentence, metadata
+                anchor = metadata.get("section_id")
+                selected = [key]
+        needs_review = not selected and review_uncertain
+        if needs_review:
+            selected = self.review_candidates(scored, dense_ids[0], lexical_ranks[0], context)
+            if selected:
+                anchor = context[selected[0]][1].get("section_id")
         if os.getenv("RAG_DEBUG") == "1":
             similarities = [dict(zip(keys, (1 - value for value in values), strict=True))
                             for keys, values in zip(dense_ids, dense_distances, strict=True)]
@@ -745,15 +777,45 @@ class DocumentIndex:
                  "cosine": [scores.get(key) for scores in similarities], "rrf": round(fused[key], 5), "reranker": round(score, 4)}
                 for key, score in scored
             ])
-            RETRIEVAL_LOG.info("RAG selected context=%s", [(key, context[key][0]) for key in selected])
+            RETRIEVAL_LOG.info("RAG review=%s selected context=%s", needs_review, [(key, context[key][0]) for key in selected])
         passages = [
             Passage(source_id=meta["source_id"], text=text, page_number=meta["page_number"],
                     text_origin=meta.get("text_origin", "pdf"))
             for text, meta in (context[key] for key in selected)
         ]
-        if passages:
+        if passages and not sentence_match:
             passages[0].continuation = self.ocr_page_continuation(query.document_id, passages[0], anchor)
         return passages
+
+    def review_candidates(self, scored, dense, lexical, context):
+        # Give the answer verifier intact passages from distinct pages and different search signals.
+        eligible = {key for key, _ in scored}
+        order = dict.fromkeys([scored[0][0], *lexical[:1], *dense[:1], *(key for key, _ in scored)])
+        selected, pages = [], set()
+        for key in order:
+            if key not in eligible:
+                continue
+            page = context[key][1]["page_number"]
+            if page in pages:
+                continue
+            pages.add(page)
+            selected.append(key)
+            if len(selected) == SEARCH_RESULT_LIMIT:
+                break
+        return selected
+
+    def retry_sentence(self, queries, scored, evidence):
+        candidates = []
+        for key, _ in scored[:SENTENCE_RETRY_CHUNKS]:
+            # OCR sometimes renders list bullets as » and Hindi sentence endings as |.
+            sentences = regex.split(r"(?<=[।॥!?！？|])\s*|(?<=\.)\s+|\s+[-–—]?[»➥]\s*", evidence[key])
+            candidates.extend((key, sentence.strip()) for sentence in sentences
+                              if sum(character.isalpha() for character in sentence) >= 5)
+        if not candidates:
+            return None
+        scores = self.reranker.score(queries, [sentence for _, sentence in candidates])
+        best = max(range(len(scores)), key=scores.__getitem__)
+        return candidates[best] if scores[best] >= self.reranker.minimum else None
 
     def ocr_page_continuation(self, document_id: str, passage: Passage, section_id=None) -> tuple[PageExcerpt, PageExcerpt] | None:
         if passage.text_origin != "ocr" or passage.page_number < 2 or not passage.source_id.endswith(":c1"):
@@ -947,7 +1009,8 @@ def list_document_groups(request: Request, owner: CurrentWorkspace) -> list[Save
 
 @app.post("/search", response_model=SearchResult)
 def search(request: Request, query: SearchRequest, owner: CurrentWorkspace) -> SearchResult:
-    return SearchResult(passages=request.app.state.index.search(owner, query))
+    review_uncertain = request.headers.get("X-Document-Bridge-Evidence-Review") == "1"
+    return SearchResult(passages=request.app.state.index.search(owner, query, review_uncertain=review_uncertain))
 
 
 @app.get("/documents/{document_id}/vocabulary/{language}", response_model=list[str])

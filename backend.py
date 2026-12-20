@@ -8,14 +8,14 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 os.environ["ANONYMIZED_TELEMETRY"] = "FALSE"
 
-from bisect import bisect_left, bisect_right
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack, asynccontextmanager, closing
 from functools import lru_cache
 from hashlib import file_digest, sha256
 from io import BytesIO
+from itertools import groupby
 from pathlib import Path
 from runpy import run_path
 from shutil import copyfileobj
@@ -34,17 +34,24 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from pdf_ocr import OcrPageError, OcrUnavailable, ScannedPdf
-from retrieval_rank import rank_candidates
+from pdf_sections import page_sections, section_chunks
+from retrieval_rank import BM25Index, reciprocal_rank_fusion
+from offline_reranker import OfflineReranker
+from local_query import translate_question
 
 ROOT = Path(__file__).resolve().parent
 COLLECTION = "bge_m3_pdf_passages_v1"
-CHUNK_SIZE = 900
-CHUNK_OVERLAP = 140
 INDEX_EMBED_BATCH_SIZE = 32
-SEARCH_CANDIDATE_LIMIT = 12
+SEARCH_POOL_LIMIT = 24
+SEARCH_CANDIDATE_LIMIT = 18
 SEARCH_RESULT_LIMIT = 3
+UNTRANSLATED_MIN_COSINE = 0.50
+UNTRANSLATED_MIN_PAGE_LEAD = 0.02
+UNTRANSLATED_MIN_SENTENCE_LOGIT = -3.5
+EXTRACTOR_VERSION = 2
+RETRIEVAL_LOG = logging.getLogger("uvicorn.error")
 MAX_PDF_BYTES = 40 * 1024 * 1024
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] # handles API input
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] #handles api input
 
 
 def workspace_owner(token: Annotated[str | None, Header(alias="X-Document-Bridge-Workspace")] = None) -> str:
@@ -73,6 +80,7 @@ class UploadJob(BaseModel):
     total: int = 0
     document: Document | None = None
     error: str | None = None
+    reused_index: bool = False
 
 
 Progress = Callable[[str, int, int], None]
@@ -96,6 +104,11 @@ class PageExcerpt(BaseModel):
 
 class Passage(PageExcerpt):
     continuation: tuple[PageExcerpt, PageExcerpt] | None = None
+
+
+class IndexedPassage(Passage):
+    section_id: str
+    section_title: str
 
 
 class SearchResult(BaseModel):
@@ -140,30 +153,16 @@ def passage_language(text: str) -> LibraryLanguage | None:
     return code if counts[code] else None
 
 
-def chunk_page(text: str) -> Iterator[str]:
-    text = text.strip() # handles the PDF text
-    grapheme_boundaries = [0, *(match.end() for match in regex.finditer(r"\X", text))]
-    start = 0
-    while start < len(text):
-        end = min(start + CHUNK_SIZE, len(text))
-        if end < len(text):
-            # Prefer a word boundary without making an unusually short passage.
-            for boundary in range(end, start + CHUNK_SIZE * 3 // 4, -1):
-                if text[boundary].isspace():
-                    end = boundary
-                    break
-            end_index = max(bisect_right(grapheme_boundaries, end) - 1, bisect_right(grapheme_boundaries, start))
-            end = grapheme_boundaries[end_index]
-        chunk = text[start:end].strip()
-        if chunk:
-            yield chunk
-        if end == len(text):
-            break
-        overlap_start = max(start + 1, end - CHUNK_OVERLAP)
-        word_start = overlap_start
-        while word_start < end and not text[word_start - 1].isspace():
-            word_start += 1
-        start = grapheme_boundaries[bisect_left(grapheme_boundaries, word_start if word_start < end else overlap_start)]
+def section_context(text: str, title: str) -> str:
+    return f"{title}\n{text}" if title else text
+
+
+def page_chunks(text, page_number, active):
+    records, active = page_sections(text, page_number, active)
+    chunks = []
+    for (section_id, title), paragraphs in groupby(records, key=lambda row: row[:2]):
+        chunks.extend((section_id, title, chunk) for chunk in section_chunks(row[2] for row in paragraphs))
+    return chunks, active
 
 
 def is_legacy_nudi(font):
@@ -179,7 +178,7 @@ def nudi_converter():
     default = ROOT / "runtime" / "ascii2unicode" / "knconverter"
     converter = Path(os.environ.get("NUDI_CONVERTER_PATH") or default)
     if not converter.is_file():
-        raise HTTPException(422, "This PDF uses legacy Kannada text. Install the offline Nudi converter before indexing it.")
+        return None
     return run_path(str(converter))["process_line"]
 
 
@@ -191,6 +190,8 @@ def extract_page_text(page):
         return page.extract_text()
 
     convert = nudi_converter()
+    if convert is None:
+        return None
 
     def convert_lines(text):
         converted = []
@@ -215,38 +216,57 @@ def extract_page_text(page):
     return normalize("NFC", "".join(runs))
 
 
-def extract_passages(file: BinaryIO, document_id: str, progress: Progress | None = None) -> list[Passage]:
+def broken_pdf_text_language(text: str) -> str | None:
+    # Mis-mapped Indic fonts can yield many valid letters with displaced vowel marks.
+    # Require repeated broken marks and a dominant script before selecting its OCR model.
+    if len(regex.findall(r"(?:^|\s)\p{M}", text)) < 2:
+        return None
+    language = passage_language(text)
+    if language is None:
+        return None
+    count = len(regex.findall(LANGUAGE_RANGES[language], text))
+    if count < max(10, sum(char.isalpha() for char in text) * 0.55):
+        return None
+    return {"hi": "hin", "kn": "kan", "ta": "tam", "te": "tel", "ml": "mal"}[language]
+
+
+def extract_passages(file: BinaryIO, document_id: str, progress: Progress | None = None) -> list[IndexedPassage]:
     try:
         reader = PdfReader(file)
         passages = []
         with ExitStack() as stack:
-            scanned = None
+            scanned = {}
             total_pages = len(reader.pages)
+            active = ("", "")
             for page_number, page in enumerate(reader.pages, start=1):
                 if progress:
                     progress("extracting", page_number, total_pages)
-                text = extract_page_text(page)
+                extracted = extract_page_text(page)
+                text = normalize("NFC", extracted or "")
                 origin = "pdf"
                 letters = sum(char.isalpha() for char in text)
-                if (letters < 3 or text.count("\ufffd") > letters // 4) and page.get_contents() is not None:
+                ocr_language = "kan" if extracted is None else broken_pdf_text_language(text)
+                if (ocr_language or letters < 3 or text.count("\ufffd") > max(1, letters // 12)) and page.get_contents() is not None:
                     if progress:
                         progress("ocr", page_number, total_pages)
                     try:
-                        if scanned is None:
-                            scanned = stack.enter_context(closing(ScannedPdf(file)))
-                        recognized = scanned.text(page_number - 1)
+                        if ocr_language not in scanned:
+                            scanned[ocr_language] = stack.enter_context(closing(ScannedPdf(file, ocr_language)))
+                        recognized = scanned[ocr_language].text(page_number - 1)
                     except OcrUnavailable as error:
                         raise HTTPException(503, str(error)) from error
                     except OcrPageError as error:
                         raise HTTPException(422, f"PDF page {page_number}: {error}") from error
                     if any(char.isalnum() for char in recognized):
                         text, origin = recognized, "ocr"
-                    elif letters == 0:
+                    elif ocr_language or not any(char.isalnum() for char in text):
                         text = ""
+                chunks, active = page_chunks(text, page_number, active)
                 passages.extend(
-                    Passage(source_id=f"{document_id}:p{page_number}:c{index}", text=chunk,
-                            page_number=page_number, text_origin=origin)
-                    for index, chunk in enumerate(chunk_page(text), start=1)
+                    IndexedPassage(source_id=f"{document_id}:p{page_number}:c{index}", text=chunk,
+                                   page_number=page_number, text_origin=origin,
+                                   section_id=section_id, section_title=title)
+                    for index, (section_id, title, chunk) in enumerate(chunks, start=1)
                 )
         return passages
     except (PdfReadError, ValueError, TypeError, KeyError, IndexError, OSError) as error:
@@ -265,6 +285,7 @@ class DocumentIndex:
         self.model = SentenceTransformer(str(model_dir.resolve()), local_files_only=True, trust_remote_code=False)
         self.model_lock = Lock()
         self.index_lock = Lock()
+        self.reranker = OfflineReranker()
         self.client = chromadb.PersistentClient(path=str(data_dir), settings=Settings(anonymized_telemetry=False))
         self.collection = self.client.get_or_create_collection(
             COLLECTION,
@@ -388,23 +409,27 @@ class DocumentIndex:
         with self.index_lock:
             if progress:
                 progress("starting", 0, 0)
-            with closing(self.connect_library()) as db, db:
+            with closing(self.connect_library()) as db:
                 existing = db.execute(
-                    "SELECT document_id FROM documents WHERE sha256 = ? OR document_id = ?", (digest, digest)
+                    "SELECT d.document_id, EXISTS (SELECT 1 FROM workspace_documents w "
+                    "WHERE w.owner = ? AND w.document_id = d.document_id) "
+                    "FROM documents d WHERE d.sha256 = ? OR d.document_id = ?", (owner, digest, digest),
                 ).fetchone()
-                if existing:
+            document = Document(document_id=existing[0] if existing else digest, filename=filename)
+            passages = self.read_passages(file, document, progress)
+            if existing:
+                if progress and existing[1]:
+                    progress("checking", 0, 0)
+                matches = self.index_matches(document, passages)
+                if existing[1] and matches:
                     if progress:
+                        progress("reusing", 0, 0)
                         progress("saving", 0, 0)
-                    document = Document(document_id=existing[0], filename=filename)
+                else:
+                    self.replace_passages(document, passages, progress, same_passages=matches)
+                with closing(self.connect_library()) as db, db:
                     self.save_workspace_document(db, owner, document)
-                    return document
-
-            document = Document(document_id=digest, filename=filename)
-            passages = extract_passages(file, document.document_id, progress)
-            if progress:
-                progress("embedding", 0, len(passages))
-            if not passages:
-                raise HTTPException(422, "No readable text was found. Try a clearer scan or a PDF with selectable text.")
+                return document
 
             file.seek(0)
             target = self.archive / f"{digest}.pdf"
@@ -419,6 +444,9 @@ class DocumentIndex:
                 self.add(document, passages, progress)
 
                 # Cancellation is accepted until this short publication step.
+                if progress:
+                    progress("checking", 0, 0)
+                self.require_matching_index(document, passages)
                 if progress:
                     progress("saving", 0, 0)
                 if not target.is_file():
@@ -438,31 +466,65 @@ class DocumentIndex:
                 raise
             finally:
                 temporary.unlink(missing_ok=True)
+            self.lexical_index.cache_clear()
             return document
+
+    @staticmethod
+    def read_passages(file: BinaryIO, document: Document, progress: Progress | None) -> list[IndexedPassage]:
+        file.seek(0)
+        passages = extract_passages(file, document.document_id, progress)
+        if not passages:
+            raise HTTPException(422, "No readable text was found. Try a clearer scan or a PDF with selectable text.")
+        return passages
+
+    def index_matches(self, document: Document, passages: list[IndexedPassage]) -> bool:
+        rows = self.collection.get(
+            where={"document_id": document.document_id}, include=["documents", "metadatas", "embeddings"],
+        )
+        if len(rows["ids"]) != len(passages) or rows["embeddings"] is None:
+            return False
+        expected = {passage.source_id: passage for passage in passages}
+        dimension = self.model.get_sentence_embedding_dimension()
+        for key, text, meta, vector in zip(rows["ids"], rows["documents"], rows["metadatas"], rows["embeddings"], strict=True):
+            passage = expected.get(key)
+            if (passage is None or meta.get("source_id") != key or meta.get("page_number") != passage.page_number
+                    or meta.get("text_origin", "pdf") != passage.text_origin or text != passage.text
+                    or meta.get("section_id") != passage.section_id or meta.get("section_title") != passage.section_title
+                    or meta.get("extractor_version") != EXTRACTOR_VERSION
+                    or len(vector) != dimension or not 0.98 < sum(float(value)**2 for value in vector) < 1.02):
+                return False
+        return True
+
+    def require_matching_index(self, document: Document, passages: list[Passage]) -> None:
+        if not self.index_matches(document, passages):
+            raise HTTPException(500, "The PDF index did not pass its text and page check. Try uploading it again.")
 
     def embed(self, texts: list[str], *, batch_size: int = 8) -> list[list[float]]:
         with self.model_lock:
             vectors = self.model.encode(texts, normalize_embeddings=True, batch_size=batch_size, show_progress_bar=False)
         return vectors.tolist()
 
-    def add(self, document: Document, passages: list[Passage], progress: Progress | None = None) -> None:
+    @staticmethod
+    def chunk_metadata(document: Document, passage: IndexedPassage):
+        return {**document.model_dump(), **passage.model_dump(exclude={"text", "continuation"}),
+                "chunk_id": passage.source_id, "extractor_version": EXTRACTOR_VERSION}
+
+    def add(self, document: Document, passages: list[IndexedPassage], progress: Progress | None = None) -> None:
         batch_size = min(64, self.client.get_max_batch_size())
         for start in range(0, len(passages), batch_size):
             if progress:
                 progress("embedding", start, len(passages))
             batch = passages[start : start + batch_size]
             texts = [passage.text for passage in batch]
-            embeddings = self.embed(texts, batch_size=INDEX_EMBED_BATCH_SIZE)
+            embeddings = self.embed([section_context(p.text, p.section_title) for p in batch],
+                                    batch_size=INDEX_EMBED_BATCH_SIZE)
             if progress:
                 progress("embedding", min(start + batch_size, len(passages)), len(passages))
             self.collection.add(
                 ids=[passage.source_id for passage in batch],
                 embeddings=embeddings,
                 documents=texts,
-                metadatas=[
-                    {**document.model_dump(), **passage.model_dump(exclude={"text", "continuation"})}
-                    for passage in batch
-                ],
+                metadatas=[self.chunk_metadata(document, passage) for passage in batch],
             )
 
     def refresh_archived_document(self, document_id: str) -> int:
@@ -471,26 +533,38 @@ class DocumentIndex:
         if document is None:
             raise ValueError("Document was not found in the saved library.")
         path = self.archive / f"{document.document_id}.pdf"
-        with path.open("rb") as file:
-            passages = extract_passages(file, document.document_id)
-        if not passages or len(passages) > self.client.get_max_batch_size():
-            raise ValueError("The repaired document cannot be replaced in one index update.")
+        with self.index_lock, path.open("rb") as file:
+            passages = self.read_passages(file, document, None)
+            self.replace_passages(document, passages)
+            return len(passages)
+
+    def replace_passages(
+        self, document: Document, passages: list[IndexedPassage], progress: Progress | None = None, *, same_passages: bool = False,
+    ) -> None:
+        batch_size = self.client.get_max_batch_size()
+        if len(passages) > batch_size and not same_passages:
+            raise HTTPException(422, "The repaired document cannot be replaced in one index update.")
         texts = [passage.text for passage in passages]
-        vectors = self.embed(texts, batch_size=INDEX_EMBED_BATCH_SIZE)
+        if progress:
+            progress("embedding", 0, len(passages))
+        vectors = self.embed([section_context(p.text, p.section_title) for p in passages],
+                             batch_size=INDEX_EMBED_BATCH_SIZE)
         ids = [passage.source_id for passage in passages]
-        previous = self.collection.get(where={"document_id": document_id}, include=[])["ids"]
-        self.collection.upsert(
-            ids=ids, documents=texts, embeddings=vectors,
-            metadatas=[
-                {**document.model_dump(), **passage.model_dump(exclude={"text", "continuation"})}
-                for passage in passages
-            ],
-        )
+        previous = self.collection.get(where={"document_id": document.document_id}, include=[])["ids"]
+        if progress:
+            progress("saving", 0, 0)
+        for offset in range(0, len(passages), batch_size):
+            batch = slice(offset, offset + batch_size)
+            self.collection.upsert(
+                ids=ids[batch], documents=texts[batch], embeddings=vectors[batch],
+                metadatas=[self.chunk_metadata(document, passage) for passage in passages[batch]],
+            )
         stale = sorted(set(previous) - set(ids))
         if stale:
             self.collection.delete(ids=stale)
         self.indexed_fingerprint.cache_clear()
-        return len(passages)
+        self.lexical_index.cache_clear()
+        self.require_matching_index(document, passages)
 
     def vocabulary(self, document_id: str, language: str) -> list[str]:
         scripts = {"hi": "Devanagari", "kn": "Kannada", "ta": "Tamil", "te": "Telugu", "ml": "Malayalam"}
@@ -568,33 +642,120 @@ class DocumentIndex:
                 break
         return hits
 
+    @lru_cache(maxsize=8)
+    def lexical_index(self, document_id: str):
+        rows = self.collection.get(where={"document_id": document_id}, include=["documents", "metadatas"])
+        language_counts = Counter()
+        for text in rows["documents"]:
+            code = passage_language(text)
+            if code:
+                language_counts[code] += len(text)
+        dominant = language_counts.most_common(1)
+        language = dominant[0][0] if dominant and dominant[0][1] >= 0.75 * sum(language_counts.values()) else None
+        lexicon = BM25Index((key, section_context(text, meta.get("section_title", "")))
+                            for key, text, meta in zip(rows["ids"], rows["documents"], rows["metadatas"], strict=True))
+        return lexicon, language
+
     def search(self, owner: str, query: SearchRequest) -> list[Passage]:
         where = {"document_id": query.document_id}
         self.require_document(owner, query.document_id)
-        matches = self.collection.get(where=where, limit=SEARCH_CANDIDATE_LIMIT, include=[])
-        if not matches["ids"]:
-            raise HTTPException(404, "Unknown document_id. Upload the PDF first.")
-        results = self.collection.query(
-            query_embeddings=self.embed([query.question]),
-            where=where,
-            n_results=len(matches["ids"]),
-            include=["documents", "metadatas", "distances"],
-        )
-        texts, metadata, distances = (results[key][0] for key in ("documents", "metadatas", "distances"))
-        order = rank_candidates(
-            query.question, texts, [row["page_number"] for row in metadata], distances,
-            limit=SEARCH_RESULT_LIMIT,
-        )
+        lexicon, source_language = self.lexical_index(query.document_id)
+        if not lexicon.lengths:
+            return []
+        queries = [query.question]
+        limit = min(SEARCH_POOL_LIMIT, len(lexicon.lengths))
+        original = self.collection.query(query_embeddings=self.embed(queries), where=where,
+                                         n_results=limit, include=["documents", "distances"])
+        dense_ids = [original["ids"][0]]
+        dense_distances = [original["distances"][0]]
+        question_language = passage_language(query.question)
+        if not source_language:
+            leading = Counter(passage_language(text) for text in original["documents"][0][:3]).most_common(1)
+            if leading and leading[0][1] >= 2:
+                source_language = leading[0][0]
+        if question_language and source_language and source_language != question_language:
+            try:
+                translated = translate_question(query.question, source_language)
+            except ValueError:
+                translated = None
+            if translated and passage_language(translated) == source_language:
+                queries.append(translated)
+                extra = self.collection.query(query_embeddings=self.embed([translated]), where=where,
+                                              n_results=limit, include=["distances"])
+                dense_ids.extend(extra["ids"])
+                dense_distances.extend(extra["distances"])
+        ranks = [*dense_ids, *(lexicon.search(text, SEARCH_POOL_LIMIT) for text in queries)]
+        ids, fused = reciprocal_rank_fusion(ranks, SEARCH_CANDIDATE_LIMIT)
+        if not ids:
+            return []
+        rows = self.collection.get(ids=ids, include=["documents", "metadatas"])
+        context = dict(zip(rows["ids"], zip(rows["documents"], rows["metadatas"], strict=True), strict=True))
+        ids = [key for key in ids if key in context]
+        if not ids:
+            return []
+        try:
+            scores = self.reranker.score(queries, [section_context(text, meta.get("section_title", ""))
+                                                    for text, meta in (context[key] for key in ids)])
+        except (RuntimeError, OSError) as error:
+            RETRIEVAL_LOG.error("Local reranking failed: %s", error)
+            raise HTTPException(503, "The local reranker is unavailable. Check its installed model files.") from error
+        scored = sorted(zip(ids, scores, strict=True), key=lambda item: (item[1], fused[item[0]]), reverse=True)
+        best, best_score = scored[0]
+        best_metadata = context[best][1]
+        anchor = best_metadata.get("section_id")
+        minimum = self.reranker.minimum
+        if len(queries) > 1 and best_score < minimum:
+            # Compare against a genuinely different page, including when a legacy index lacks sections.
+            competing_score = next((score for key, score in scored[1:]
+                                    if context[key][1]["page_number"] != best_metadata["page_number"]), None)
+            if competing_score is not None and best_score - competing_score >= self.reranker.cross_language_margin:
+                minimum = self.reranker.cross_language_minimum
+        selected = [key for key, score in scored
+                    if score >= max(minimum, best_score - self.reranker.window)
+                    and (not anchor or context[key][1].get("section_id") == anchor)
+                    and (minimum == self.reranker.minimum or context[key][1]["page_number"] == best_metadata["page_number"])
+                    ][:SEARCH_RESULT_LIMIT]
+        if not selected and len(queries) == 1 and question_language and source_language and question_language != source_language:
+            # A failed translation can leave cross-script reranking below its calibrated cutoff.
+            # Consider only the dense leader, and insist on a supporting sentence on that page.
+            dense_leader = dense_ids[0][0]
+            leader_distance = dense_distances[0][0]
+            if dense_leader in context and 1 - leader_distance >= UNTRANSLATED_MIN_COSINE:
+                leader_text, leader_metadata = context[dense_leader]
+                other_page_distance = next(
+                    (distance for key, distance in zip(dense_ids[0], dense_distances[0], strict=True)
+                     if key in context and context[key][1]["page_number"] != leader_metadata["page_number"]),
+                    None,
+                )
+                if other_page_distance is not None and other_page_distance - leader_distance >= UNTRANSLATED_MIN_PAGE_LEAD:
+                    sentences = [part for part in regex.split(r"(?<=[.!?।॥])\s+", leader_text)
+                                 if any(character.isalpha() for character in part)]
+                    if sentences:
+                        sentence_scores = self.reranker.score(queries, sentences)
+                        top = max(range(len(sentences)), key=sentence_scores.__getitem__)
+                        if sentence_scores[top] >= UNTRANSLATED_MIN_SENTENCE_LOGIT:
+                            selected = [dense_leader]
+                            anchor = leader_metadata.get("section_id")
+                            context[dense_leader] = sentences[top], leader_metadata
+        if os.getenv("RAG_DEBUG") == "1":
+            similarities = [dict(zip(keys, (1 - value for value in values), strict=True))
+                            for keys, values in zip(dense_ids, dense_distances, strict=True)]
+            RETRIEVAL_LOG.info("RAG document=%s translated=%s candidates=%s", query.document_id, len(queries) > 1, [
+                {"chunk_id": key, "page": context[key][1]["page_number"], "section": context[key][1].get("section_title"),
+                 "cosine": [scores.get(key) for scores in similarities], "rrf": round(fused[key], 5), "reranker": round(score, 4)}
+                for key, score in scored
+            ])
+            RETRIEVAL_LOG.info("RAG selected context=%s", [(key, context[key][0]) for key in selected])
         passages = [
-            Passage(source_id=metadata[i]["source_id"], text=texts[i], page_number=metadata[i]["page_number"],
-                    text_origin=metadata[i].get("text_origin", "pdf"))
-            for i in order
+            Passage(source_id=meta["source_id"], text=text, page_number=meta["page_number"],
+                    text_origin=meta.get("text_origin", "pdf"))
+            for text, meta in (context[key] for key in selected)
         ]
         if passages:
-            passages[0].continuation = self.ocr_page_continuation(query.document_id, passages[0])
+            passages[0].continuation = self.ocr_page_continuation(query.document_id, passages[0], anchor)
         return passages
 
-    def ocr_page_continuation(self, document_id: str, passage: Passage) -> tuple[PageExcerpt, PageExcerpt] | None:
+    def ocr_page_continuation(self, document_id: str, passage: Passage, section_id=None) -> tuple[PageExcerpt, PageExcerpt] | None:
         if passage.text_origin != "ocr" or passage.page_number < 2 or not passage.source_id.endswith(":c1"):
             return None
         # A short opening clause may complete a sentence cut off at the previous page boundary.
@@ -609,7 +770,7 @@ class DocumentIndex:
         )
         chunks = zip(rows["documents"], rows["metadatas"])
         last = max(chunks, key=lambda row: int(row[1]["source_id"].rsplit(":c", 1)[1]), default=None)
-        if not last or last[1].get("text_origin") != "ocr":
+        if not last or last[1].get("text_origin") != "ocr" or (section_id and last[1].get("section_id") != section_id):
             return None
         # OCR can append a standalone printed page number after the final line.
         lines = last[0].strip().splitlines()
@@ -701,6 +862,7 @@ class UploadJobs:
                     raise UploadCancelled()
                 self.jobs[job_id] = job.model_copy(update={
                     "state": "running", "stage": stage, "current": current, "total": total,
+                    "reused_index": job.reused_index or stage == "reusing",
                 })
 
         try:

@@ -1,0 +1,10 @@
+{
+  "min_logit": 3.0,
+  "cross_language_min_logit": -2.0,
+  "cross_language_page_margin": 3.0,
+  "relative_window": 2.0,
+  "runtime": "bge-reranker-v2-m3 ONNX INT8 CPU",
+  "calibration_cases": 10,
+  "max_negative_logit": 1.3523,
+  "min_positive_logit": 6.4617
+}

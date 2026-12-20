@@ -10,7 +10,7 @@ import streamlit as st
 
 from ui_language import LOCALES, NAVIGATION, open_tab, tr, update_navigation, choice_translation
 
-from client import MAX_PDF_MB, SAMPLES, ServiceError, generate, list_document_groups, search, start_upload, upload_status
+from client import MAX_PDF_MB, SAMPLES, ServiceError, generate, list_document_groups, search_for_answer, start_upload, upload_status
 from history import save_turn, show_history
 from keyboard import show_keyboard
 from languages import LANGUAGES, detect_question_language
@@ -115,7 +115,7 @@ def show_upload_progress():
         if cancel:
             st.session_state.pdf_upload_notice = ("info", tr("The PDF finished indexing before it could be cancelled."))
         else:
-            st.session_state.pdf_upload_result = job["document"]
+            st.session_state.pdf_upload_result = {**job["document"], "reused_index": job.get("reused_index", False)}
         st.rerun()
     if job["state"] in {"failed", "cancelled"}:
         clear_pending_upload()
@@ -134,6 +134,8 @@ def show_upload_progress():
         "extracting": "Reading PDF page {current} of {total}…",
         "ocr": "Running offline OCR on PDF page {current} of {total}…",
         "embedding": "Indexing passages: {current} of {total} finished…",
+        "checking": "Checking the PDF text and page numbers against the index…",
+        "reusing": "Reusing the verified index…",
         "saving": "Saving the indexed PDF…",
     }
     label = tr(labels[job["stage"]], current=current, total=total)
@@ -165,7 +167,11 @@ def document_controls():
                 st.session_state.documents = docs
             st.session_state.indexed_doc = new_id
             close_history_pdf()
-            st.session_state.pdf_upload_notice = ("success", tr("PDF ready for questions"))
+            message = (
+                "Saved index verified against the PDF. Ready for questions." if result.get("reused_index")
+                else "PDF indexed and checked. Ready for questions."
+            )
+            st.session_state.pdf_upload_notice = ("success", tr(message))
 
         library = st.container()
         with st.expander(tr("Add a PDF"), expanded=not docs):
@@ -236,7 +242,7 @@ def document_controls():
 def queue_question(mode, document):
     question = st.session_state.question_text.strip()
     choice = st.session_state.answer_language_setting
-    language = detect_question_language(question) if choice == AUTO_LANGUAGE else choice
+    language = detect_question_language(question) or (None if choice == AUTO_LANGUAGE else choice)
     if document and question and language:
         st.session_state.pop("current_turn", None)
         st.session_state.pending_question = (mode, document, question, language)
@@ -326,6 +332,7 @@ def answer_question(mode, document, question, language, audio=None):
     start = perf_counter()
     retrieval_s = None
     rows = []
+    source_question = None
     result = None
     with st.status(tr("1 of 3 · Finding source passages"), expanded=True) as status:
         try:
@@ -333,7 +340,9 @@ def answer_question(mode, document, question, language, audio=None):
                 st.write("BGE-M3 embeds the original question. ChromaDB searches the selected PDF.")
                 retrieval_start = perf_counter()
                 try:
-                    rows = search(document, question)
+                    rows, source_question = search_for_answer(document, question)
+                    if source_question:
+                        st.write("Also searched using the PDF’s language.")
                 finally:
                     retrieval_s = perf_counter() - retrieval_start
             else:
@@ -360,7 +369,7 @@ def answer_question(mode, document, question, language, audio=None):
                 if audio:
                     audio.observe(content)
 
-            result = generate(question, language, rows, on_progress)
+            result = generate(question, language, rows, on_progress, source_question=source_question)
             progress.empty()
             status.update(label=tr("3 of 3 · Preparing citations"))
             st.write("Matching citations to the original PDF pages." if result[1] else "No supporting citations.")

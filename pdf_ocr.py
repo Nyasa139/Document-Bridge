@@ -22,7 +22,7 @@ class OcrPageError(Exception):
 
 
 class ScannedPdf:
-    def __init__(self, file):
+    def __init__(self, file, language=None):
         try:
             import pypdfium2 as pdfium
             from tesserocr import OEM, PSM, PyTessBaseAPI
@@ -30,11 +30,12 @@ class ScannedPdf:
             raise OcrUnavailable("Install the local OCR packages before uploading scanned PDFs.") from exc
 
         tessdata = Path(os.getenv("OCR_TESSDATA_DIR") or TESSDATA_DIR).resolve()
-        if any(not (tessdata / f"{code}.traineddata").is_file() for code in LANGUAGE_CODES):
+        languages = (language,) if language else LANGUAGE_CODES
+        if any(not (tessdata / f"{code}.traineddata").is_file() for code in languages):
             raise OcrUnavailable("Install the offline OCR language files before uploading scanned PDFs.")
         try:
             self.engine = PyTessBaseAPI(
-                path=str(tessdata), lang="+".join(LANGUAGE_CODES),
+                path=str(tessdata), lang="+".join(languages),
                 oem=OEM.LSTM_ONLY, psm=PSM.AUTO,
             )
         except (RuntimeError, OSError) as exc:

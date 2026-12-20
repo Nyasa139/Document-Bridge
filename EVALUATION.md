@@ -54,3 +54,9 @@ The test used a generated five-language PDF, the official BGE-M3 CPU weights, an
 | Tamil | Malayalam | 6 | 1 | 501 |
 | Telugu | Tamil | 2 | 1 | 571 |
 | Malayalam | Telugu | 5 | 1 | 575 |
+
+## Offline retrieval regression checks
+
+On the saved Hindi story PDF, the Telugu question “పావురాలు దేనిలో చిక్కుకున్నాయి?” returned the supporting sentence from PDF page 9 and the Telugu answer said the pigeons were caught in a net. The saved index was reused with OCR enabled. The separate Telugu question asking for the donkey's daily water quantity still returned no citation and correctly abstained.
+
+In the earlier ten-case regression set, the expected page appeared in all seven answerable cases. Six generated answers were fully correct. The Tamil hare question cited the correct page but received a partial grade for wording and an unsupported detail. All three unanswerable questions correctly abstained. The scanned Telugu label-width check returned 60 mm from PDF page 4.

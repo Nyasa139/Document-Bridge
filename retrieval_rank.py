@@ -1,5 +1,6 @@
 """Small lexical reranker for BGE-M3 PDF results."""
-from collections import Counter
+from collections import Counter, defaultdict
+from heapq import nlargest
 from math import log
 from unicodedata import decimal, normalize
 
@@ -66,3 +67,47 @@ def rank_candidates(question, texts, pages, distances, *, weight=0.12, limit=3):
         if len(picked) == limit:
             break
     return (picked + deferred)[:limit]
+
+
+def index_tokens(text):
+    cleaned = normalize("NFC", text).translate(JOINERS).casefold()
+    for word in TOKENS.findall(cleaned):
+        word = "".join(str(decimal(c)) if c.isdecimal() else c for c in word)
+        if len(word) >= 2 or word[0].isdecimal():
+            yield word
+        # Indic inflections often share their stem even when the full word differs.
+        clusters = regex.findall(r"\X", word)
+        if len(clusters) >= 4 and not word[0].isdecimal():
+            yield "~" + "".join(clusters[:3])
+
+
+class BM25Index:
+    def __init__(self, rows):
+        self.postings = defaultdict(list)
+        self.lengths = {}
+        for key, text in rows:
+            frequencies = Counter(index_tokens(text))
+            self.lengths[key] = sum(frequencies.values())
+            for token, frequency in frequencies.items():
+                self.postings[token].append((key, frequency))
+        self.average = sum(self.lengths.values()) / max(1, len(self.lengths)) or 1
+
+    def search(self, question, limit):
+        scores = Counter()
+        for token in set(index_tokens(question)):
+            posting = self.postings.get(token, ())
+            weight = log(1 + (len(self.lengths) - len(posting) + 0.5) / (len(posting) + 0.5))
+            if token.startswith("~"):
+                weight *= 0.45
+            for key, frequency in posting:
+                normalizer = 1.2 * (0.25 + 0.75 * self.lengths[key] / self.average)
+                scores[key] += weight * (frequency * 2.2) / (frequency + normalizer)
+        return nlargest(limit, scores, key=lambda key: (scores[key], key))
+
+
+def reciprocal_rank_fusion(rankings, limit):
+    scores = Counter()
+    for ranking in rankings:
+        for rank, key in enumerate(ranking, 1):
+            scores[key] += 1 / (60 + rank)
+    return nlargest(limit, scores, key=lambda key: (scores[key], key)), scores

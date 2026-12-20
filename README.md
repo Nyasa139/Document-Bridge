@@ -1,6 +1,6 @@
 # Offline multilingual PDF search
 
-The backend retrieves original PDF passages for questions in Hindi, Kannada, Tamil, Telugu, or Malayalam. Upload a selectable-text PDF and pass its `document_id` with each question. The Streamlit client can send the returned passages to local Sarvam and use the `source_id` and `page_number` for citations.
+The backend retrieves original PDF passages for questions in Hindi, Kannada, Tamil, Telugu, or Malayalam. Upload a selectable-text or scanned PDF and pass its `document_id` with each question. The Streamlit client can send the returned passages to local Sarvam and use the `source_id` and `page_number` for citations.
 
 ## Local setup
 
@@ -12,6 +12,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe download_model.py
+.\.venv\Scripts\python.exe download_model.py --reranker
 ```
 
 After setup, disconnect from the internet and start the backend. On macOS or Linux, use `python3.11` to create the environment and `.venv/bin/python` to run it.
@@ -40,7 +41,25 @@ stored elsewhere. At upload time, pages without readable selectable text are
 rendered and recognized locally. OCR passages keep their original PDF page number
 and carry an OCR label in source citations.
 
-Each chunk stays within a single PDF page and targets at most 900 characters with a short overlap. BGE-M3 embeds the original passage and the original question directly. The selected PDF's passages are all eligible for cosine search.
+Each chunk stays within a single PDF page and an inferred section. The index keeps the original text, page number, section heading, document ID, and chunk ID. Paragraphs group complete sentences when possible. A recognized heading also informs retrieval while the citation shows the original body text. Readable text is extracted directly. Image pages and pages with broken text mappings use the local OCR path.
+
+Search combines BGE-M3 cosine retrieval from Chroma with Unicode-aware BM25 and reciprocal rank fusion. Local Sarvam can translate a question directly into the source language when appropriate. Both forms contribute to the search. A local BGE reranker scores up to 18 candidates. The backend returns up to three passing passages from the strongest section using the score limits in `rag_calibration.json`. The model scores are ranking logits, not calibrated confidence percentages. For a translated query, a weaker score can qualify only if the best page leads the next page by a minimum margin. The limits were tuned on a small local validation set. If translation fails, a separate fallback can return a supporting sentence from the best dense page when that page clearly leads and the sentence passes its own relevance check. A response with no passing passages has an empty `passages` list. The uploaded PDF and citation page numbering use the existing API contract.
+
+The default reranker download is the CPU INT8 ONNX export of `BAAI/bge-reranker-v2-m3`. Use `--reranker --fp32` for the original weight format. The backend uses local model files at runtime. `BGE_RERANKER_DIR` overrides the installed model directory and `RAG_CALIBRATION_PATH` points to a score configuration calibrated for your runtime and documents.
+
+## Rebuild and check saved indexes
+
+Stop the PDF backend before copying its persistent data directory. Copy the entire directory, including `chroma.sqlite3`, its index directories, `document-library.sqlite3`, and `pdfs`. Keep the original copy as a backup. Run the rebuild on the copy, then point the backend's `CHROMA_DATA_DIR` at it after verification. Existing workspace ownership, saved PDF names, and document IDs are retained. Originals that are no longer archived keep their existing chunks until the original PDF is uploaded again. Repeat uploads check freshly extracted text before reusing an index.
+
+```powershell
+.\.venv\Scripts\python.exe rebuild_indexes.py --data-dir C:\path\to\chroma-copy
+$env:CHROMA_DATA_DIR = 'C:\path\to\chroma-copy'
+.\.venv\Scripts\python.exe -m uvicorn backend:app --host 127.0.0.1 --port 8000
+```
+
+Set `RAG_DEBUG=1` before startup to put the candidate page, section, cosine similarities, fusion score, reranker score, and selected context in the local backend log. The selected context contains PDF text. Enable this only for local debugging with documents you are permitted to inspect.
+
+`verify_rag.py manifest.json --output retrieval.json` checks retrieval independently. The manifest contains `documents` (aliases to local PDF paths) and `cases` with `id`, `document`, `language`, `question`, and `expected_pages` (empty for an unanswerable question). Use `--answers --frontend-client FrontEnd --output answers.json` to also run local Sarvam. Compare the generated answers and citations against a separate answer key. Retrieval hits and correctly grounded answers are distinct results.
 
 ## API handoff for Person 2
 
@@ -50,7 +69,7 @@ Every document, search, vocabulary, and indexing-job request needs the `X-Docume
 | --- | --- | --- |
 | `POST /documents` | Multipart upload with the PDF in field `file` | `201` with `document_id` and `filename` after indexing |
 | `GET /documents` | None | `200` with the saved list of document IDs and filenames |
-| `POST /search` | JSON with `document_id` and `question` | `200` with `passages` in cosine similarity order |
+| `POST /search` | JSON with `document_id` and `question` | `200` with the `passages` that passed relevance filtering, in reranker order |
 
 Upload a PDF.
 

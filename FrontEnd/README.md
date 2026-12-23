@@ -21,7 +21,7 @@ Alternatively, place all six GGUF shards together on the model drive and use `-m
 2. Repeat with the same Tamil passage, asking “గ్రంథాలయం ఎప్పుడు తెరుచుకుంటుంది?” Verify that the Telugu answer cites the original Tamil.
 3. Choose Hindi library. Ask “पुस्तकालय कब खुलता है?” Then ask in Kannada “ಗ್ರಂಥಾಲಯ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ?” Both answers should give 9 a.m. and display the Hindi passage. The answer follows the question's script when one of the five supported languages is detected. The language setting provides a fallback for ambiguous input. The backend searches the original question and can also search a local translation into the source language.
 
-## Connect Person 1’s retrieval service
+## Connect the PDF backend
 Base URL http://127.0.0.1:8000, overridable with PDF_API_URL before launching Streamlit. The backend in Document-Bridge uses these routes.
 
 - POST /documents with multipart file field `file`. Return `{"document_id":"doc-1","filename":"library.pdf"}` after indexing.

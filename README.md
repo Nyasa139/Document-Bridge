@@ -69,7 +69,7 @@ Set `RAG_DEBUG=1` before startup to put the candidate page, section, cosine simi
 
 `verify_rag.py manifest.json --output retrieval.json` checks retrieval independently. The manifest contains `documents` (aliases to local PDF paths) and `cases` with `id`, `document`, `language`, `question`, and `expected_pages` (empty for an unanswerable question). Use `--answers --frontend-client FrontEnd --output answers.json` to also run local Sarvam. Compare the generated answers and citations against a separate answer key. Retrieval hits and correctly grounded answers are distinct results.
 
-## API handoff for Person 2
+## Backend API
 
 Every document, search, vocabulary, and indexing-job request needs the `X-Document-Bridge-Workspace` header. Streamlit sends it automatically. An API client should generate a private token once, such as `python -c "from secrets import token_hex; print(token_hex(32))"`, and reuse it across that client's requests. Treat it like a credential. Unknown and foreign document or job IDs both return `404`. Existing files indexed before workspace support have no assignment until uploaded into a workspace.
 
@@ -162,3 +162,40 @@ The shared evaluation PDFs and labels are pending. [The evaluation handoff](EVAL
 The command writes `report.md` with Hit@3 and timing by question language, `results.json` with rankings and times for every question, and `unanswerable.json` with the retrieved passages to hand to Person 2.
 
 BGE-M3 dense encoder and Chroma configuration references are available in the [BGE-M3 model card](https://huggingface.co/BAAI/bge-m3) and [Chroma documentation](https://cookbook.chromadb.dev/core/configuration/).
+
+## Start Document Bridge on Windows
+
+Complete [Local setup](#local-setup) and the [frontend setup](FrontEnd/README.md) first. Download the model files before going offline. Open three PowerShell windows at the repository root and keep them open while the app runs.
+
+### 1. Start the PDF backend
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m uvicorn backend:app --host 127.0.0.1 --port 8000
+```
+
+If you already use a custom `CHROMA_DATA_DIR`, set it to the same folder before starting the backend so the app can find your saved PDFs.
+
+### 2. Start Sarvam
+
+Keep all the downloaded Sarvam-30B GGUF shards in one folder. Replace the path below with the path to the first shard.
+
+```powershell
+Set-Location .\FrontEnd
+$gguf = 'C:\path\to\sarvam-30b-Q4_K_M.gguf-00001-of-00006.gguf'
+.\runtime\llama-server.exe -m $gguf --host 127.0.0.1 --port 8081 --ctx-size 4096 --offline
+```
+
+If you installed llama.cpp separately, use `llama-server` in place of `.\runtime\llama-server.exe`.
+
+### 3. Start Streamlit
+
+```powershell
+Set-Location .\FrontEnd
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --browser.gatherUsageStats false
+```
+
+If you already use a custom `DOCUMENT_BRIDGE_HISTORY_PATH`, keep the same path to preserve history. Once the services are ready, open [Document Bridge locally](http://127.0.0.1:8501/) and ask a question. The [public demo](#public-demo) requires an internet connection on the host laptop.

@@ -2,6 +2,12 @@
 
 The backend retrieves original PDF passages for questions in Hindi, Kannada, Tamil, Telugu, or Malayalam. Upload a selectable-text or scanned PDF and pass its `document_id` with each question. The Streamlit client can send the returned passages to local Sarvam and use the `source_id` and `page_number` for citations.
 
+## Public demo
+
+[Open Document Bridge](https://laptop-253v4asr.tail96eabf.ts.net:8443/)
+
+The demo is available while the host laptop and app are running.
+
 ## Local setup
 
 Use Python 3.11. Run the following from the project directory while connected to the internet. The BGE-M3 download includes about 2.3 GB of model weights. These commands install the CPU build of PyTorch.

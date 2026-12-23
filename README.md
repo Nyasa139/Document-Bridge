@@ -199,3 +199,22 @@ $env:TRANSFORMERS_OFFLINE = '1'
 ```
 
 If you already use a custom `DOCUMENT_BRIDGE_HISTORY_PATH`, keep the same path to preserve history. Once the services are ready, open [Document Bridge locally](http://127.0.0.1:8501/) and ask a question. The [public demo](#public-demo) requires an internet connection on the host laptop.
+
+### 4. Start the public link with Tailscale Funnel
+
+After Document Bridge opens locally, make sure Tailscale is installed, signed in, and connected on the host laptop. Open a fourth PowerShell window and run:
+
+```powershell
+tailscale funnel --bg --https=8443 http://127.0.0.1:8501
+tailscale funnel status
+```
+
+If Tailscale prompts you to enable Funnel, open the approval link it prints, enable Funnel for the device, then rerun the start command. Share the public HTTPS URL shown in the output. Using port `8443` on the demo laptop matches the [public demo link](#public-demo). Keep the host laptop awake and connected to the internet, with the PDF backend, Sarvam, and Streamlit running.
+
+To stop sharing Document Bridge publicly, run:
+
+```powershell
+tailscale funnel --bg --https=8443 off
+```
+
+[Tailscale Funnel command reference](https://tailscale.com/docs/reference/tailscale-cli/funnel)
